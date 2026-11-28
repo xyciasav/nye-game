@@ -53,6 +53,12 @@ test('players, market payouts and card turns survive live updates',async()=>{
   const c=await connect();await call(c,'join',{name:'Chris'});assert.equal((await call(host,'action',{type:'pricing',item:'Toaster',price:25})).ok,true);
   state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'ready');assert.ok((await call(c,'bid',{token:'invalid',bid:10})).error);
   assert.equal((await call(host,'action',{type:'startGame'})).ok,true);await new Promise(resolve=>setTimeout(resolve,200));state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'bidding');
+  assert.ok((await call(a,'action',{type:'resetEvent'})).error);
+  assert.equal((await call(host,'action',{type:'market',question:'Old timer?',options:['Yes','No'],durationSeconds:1})).ok,true);
+  const kicked=new Promise(resolve=>a.once('eventReset',resolve));assert.equal((await call(host,'action',{type:'resetEvent'})).ok,true);await kicked;
+  state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.deepEqual(state.players,[]);assert.deepEqual(state.markets,[]);assert.equal(state.game,null);
+  assert.ok((await call(a,'join',{token:alice.token})).error);const newAlice=await call(a,'join',{name:'Alice'});assert.notEqual(newAlice.token,alice.token);
+  await new Promise(resolve=>setTimeout(resolve,1100));state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.players[0].coins,1000);assert.deepEqual(state.markets,[]);
  }finally{sockets.forEach(s=>s.close());server.kill();fs.rmSync(dir,{recursive:true,force:true});}
 });
 

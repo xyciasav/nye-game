@@ -56,3 +56,10 @@ test('host can create a prediction with an optional timer',()=>{
  const form=[...dom.window.document.querySelectorAll('form')].find(f=>f.elements.duration);form.elements.question.value='Will it happen?';form.elements.duration.value='2';form.requestSubmit();
  const action=sent.find(x=>x.event==='action').data;assert.equal(action.type,'market');assert.equal(action.durationSeconds,120);assert.deepEqual(Array.from(action.options),['Yes',' No']);dom.window.close();
 });
+
+test('reset returns a connected player to the join screen',()=>{
+ const dom=new JSDOM('<main id="app"></main>',{url:'http://localhost/',runScripts:'dangerously'}),handlers={};
+ dom.window.localStorage.setItem('gn-token','old-token');dom.window.io=()=>({on:(event,fn)=>handlers[event]=fn,emit:(event,data,cb)=>{if(event==='join')cb({id:'alice'})}});
+ dom.window.eval(fs.readFileSync('public/app.js','utf8'));handlers.state({players:[{id:'alice',name:'Alice',avatar:'😀',points:3,coins:1000}],markets:[],game:null,message:''});handlers.connect();assert.match(dom.window.document.body.textContent,/Welcome back/);
+ handlers.eventReset();assert.equal(dom.window.localStorage.getItem('gn-token'),null);assert.match(dom.window.document.body.textContent,/Join game night/);dom.window.close();
+});
