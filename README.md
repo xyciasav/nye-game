@@ -1,0 +1,25 @@
+# Game Night
+
+A self-hosted party-game prototype with a TV display, player phones, and a separate host page. Event data is saved in a Docker volume. Everyone should use the same network unless you deliberately configure secure remote access.
+
+## Portainer
+
+Deploy the repository as a Git stack using `compose.yaml`. Set these stack environment variables:
+
+- `HOST_PIN`: a unique host PIN, never the example development PIN.
+- `PUBLIC_URL`: the URL that guests' phones can reach, for example `http://192.168.1.20:3000`. The join QR code uses this address. Do not use `localhost`.
+
+Open `/tv.html` on the TV, `/host.html` on the host phone, and `/` on guest phones. Use the same address for all three. Port 3000 must be reachable from the phones. Keep the `game-night-data` volume when updating or redeploying: it contains player identities, scores, wagers, and the current game.
+
+To run locally, install Node.js 20 or newer, run `npm install`, set `HOST_PIN` and optionally `PUBLIC_URL`, then run `npm start`. The development PIN defaults to `1234`; do not expose a default-PIN instance to the internet.
+
+## Current prototype
+
+- Players join with a name and avatar and reconnect using their browser's local storage.
+- Host-controlled prediction markets use a shared pot. Winnings are distributed proportionally in whole coins, with rounding remainder assigned to the last winning wager. If nobody wagered on the outcome, all wagers are returned. The host must close betting before the outcome becomes known.
+- Trivia uses a small built-in set of questions, one accepted answer per question, with one-character tolerance for answers of five or more characters. It does not yet supply enough questions for a large, long game. Host manually advances after each correct answer.
+- Team cards uses physical cards: the host records correct calls and misses. The stealing team continues from the last successful call. A second miss ends the round. The host awards points.
+- Pricing currently requires the host to supply an item and verified price. It draws three contestants, takes private bids, reveals the price, supports rebids if everyone goes over, and lets the host award points. It does not fetch random products or pictures yet. Tied winning bids share the win.
+- Prediction suggestions, automatic prediction settlement, transaction history/corrections, annual events, and automatic year-end bonuses are not implemented yet. Points and coins can be adjusted manually.
+
+This is an early prototype, not ready for an event without a full rehearsal. Player rejoining depends on the same browser retaining its local storage. The host PIN is an access convenience, not a secure account system; use this on a trusted home network. Back up the data volume before updates.
