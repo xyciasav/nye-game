@@ -1,5 +1,6 @@
 services:
   game-night:
+    image: game-night:0.2.0
     build: .
     ports:
       - "${HOST_PORT:-38651}:3000"

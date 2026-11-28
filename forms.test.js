@@ -27,6 +27,7 @@ test('wager preview reflects the proposed bet and survives live market updates',
  dom.window.eval(fs.readFileSync('public/app.js','utf8'));
  const base={players:[{id:'alice',name:'Alice',avatar:'😀',points:0,coins:1000}],game:null,message:'',markets:[{id:'m1',question:'Will it happen?',status:'open',options:['Yes','No'],bets:[{option:'Yes',amount:900},{option:'No',amount:100}]}]};
  handlers.state(base);handlers.connect();
+ handlers.state({...base,appVersion:'0.2.0'});assert.match(dom.window.document.querySelector('.app-version').textContent,/0\.2\.0/);
  let form=dom.window.document.querySelector('form[data-market]');form.elements.option.value='No';form.elements.amount.value='100';form.elements.amount.dispatchEvent(new dom.window.Event('input',{bubbles:true}));
  assert.match(form.querySelector('[data-preview]').textContent,/550 coins/);
  base.markets[0].bets.push({option:'Yes',amount:100});handlers.state(base);

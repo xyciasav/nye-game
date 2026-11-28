@@ -5,6 +5,7 @@ const QRCode = require('qrcode');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const {version} = require('./package.json');
 const app = express(), server = http.createServer(app), io = new Server(server);
 const dir = process.env.DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(dir, {recursive:true});
@@ -13,7 +14,7 @@ const initial = () => ({players:[], markets:[], game:null, message:'Welcome to g
 let state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : initial();
 const pin = process.env.HOST_PIN || '1234';
 const save = () => fs.writeFileSync(file, JSON.stringify(state));
-const publicState = () => ({...state, players:state.players.map(({token,...p})=>p), game:state.game ? {...state.game, answer:undefined, accepted:undefined, bids:state.game.phase === 'revealed' ? state.game.bids : undefined, price:state.game.phase === 'revealed' ? state.game.price : undefined} : null});
+const publicState = () => ({...state, appVersion:version, players:state.players.map(({token,...p})=>p), game:state.game ? {...state.game, answer:undefined, accepted:undefined, bids:state.game.phase === 'revealed' ? state.game.bids : undefined, price:state.game.phase === 'revealed' ? state.game.price : undefined} : null});
 const broadcast = () => { save(); io.emit('state', publicState()); };
 const id = () => crypto.randomUUID();
 const player = token => state.players.find(p=>p.token===token);
@@ -36,7 +37,8 @@ if(state.game?.type==='trivia'&&state.game.phase==='result'&&state.game.nextAt)s
 function scheduleMarketClose(m){if(m.status!=='open'||!Number.isFinite(m.closesAt))return;setTimeout(()=>{if(m.status!=='open')return;if(Date.now()<m.closesAt){scheduleMarketClose(m);return}m.status='closed';broadcast();},Math.min(2147483647,Math.max(0,m.closesAt-Date.now()))).unref();}
 for(const m of state.markets)scheduleMarketClose(m);
 function settle(m, outcome){if(m.status!=='open' && m.status!=='closed')throw Error('Market is already settled');if(!m.options.includes(outcome))throw Error('Invalid outcome');let win=m.bets.filter(b=>b.option===outcome), pot=m.bets.reduce((s,b)=>s+b.amount,0), total=win.reduce((s,b)=>s+b.amount,0);m.bets.forEach(b=>b.payout=0); if(!total){for(const b of m.bets){b.payout=b.amount;state.players.find(p=>p.id===b.playerId).coins+=b.amount;}m.result='No winning wagers — all wagers returned';}else{let paid=0;win.forEach((b,i)=>{let payout=i===win.length-1?pot-paid:Math.floor(pot*b.amount/total);paid+=payout;b.payout=payout;state.players.find(p=>p.id===b.playerId).coins+=payout;});m.result=outcome;}m.status='settled';m.outcome=outcome;}
-app.use(express.static(path.join(__dirname,'public')));
+app.get('/version',(req,res)=>res.set('Cache-Control','no-store').json({version}));
+app.use(express.static(path.join(__dirname,'public'),{setHeaders:res=>res.setHeader('Cache-Control','no-store')}));
 app.get('/qr',async(req,res)=>{let url=process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`;res.type('png').send(await QRCode.toBuffer(url));});
 io.on('connection',socket=>{
  socket.emit('state',publicState());

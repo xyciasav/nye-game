@@ -1,11 +1,12 @@
 const socket=io(), root=document.querySelector('#app'), view=document.body.dataset.view||'player';
+const versionLabel=document.createElement('footer');versionLabel.className='app-version';versionLabel.textContent='Version: connecting…';document.body.appendChild(versionLabel);
 if(view==='tv')document.body.classList.add('tv');
 let state=null, token=localStorage.getItem('gn-token'), me=null, authed=false, notice='';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const name=id=>{let p=state.players.find(x=>x.id===id);return p?`${esc(p.avatar)} ${esc(p.name)}`:'Unknown player'};
 const send=(type,data={})=>socket.emit('action',{type,...data},r=>{if(r.error){notice=r.error;render()}else notice=''});
 socket.on('connect',()=>{if(token) socket.emit('join',{token},r=>{if(r.id){me=r.id;render()}else {token=null;localStorage.removeItem('gn-token');render()}});if(view==='host'&&sessionStorage.getItem('gn-pin'))auth(sessionStorage.getItem('gn-pin'));});
-socket.on('state',s=>{state=s;render()});
+socket.on('state',s=>{state=s;versionLabel.textContent=s.appVersion?`Version ${s.appVersion}`:'Version unavailable';render()});
 function auth(pin){socket.emit('auth',pin,r=>{authed=r.ok;if(authed)sessionStorage.setItem('gn-pin',pin);else notice='Incorrect PIN';render()})}
 function createMarket(e){e.preventDefault();const f=e.target;socket.emit('action',{type:'market',question:f.elements.question.value,options:f.elements.options.value.split(','),durationSeconds:f.elements.duration.value},r=>{notice=r.error||'Prediction opened!';if(!r.error)f.reset();render()})}
 function submitJoin(e){e.preventDefault();socket.emit('join',{name:e.target.name.value,avatar:e.target.avatar.value},r=>{if(r.error){notice=r.error;render();return}token=r.token;me=r.id;localStorage.setItem('gn-token',token);notice='';render()})}

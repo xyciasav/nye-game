@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 const {spawn}=require('node:child_process');
 const fs=require('node:fs');const os=require('node:os');const path=require('node:path');
 const {io}=require('socket.io-client');
+test('compose image tag matches the application version',()=>{assert.match(fs.readFileSync('compose.yaml','utf8'),new RegExp(`image: game-night:${require('./package.json').version.replaceAll('.','\\.')}(?:\\s|$)`));});
 test('players, market payouts and card turns survive live updates',async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'game-night-'));const port=31876;
  const server=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:String(port),DATA_DIR:dir,HOST_PIN:'test-pin',TRIVIA_COUNTDOWN_MS:'100'}});
@@ -11,6 +12,7 @@ test('players, market payouts and card turns survive live updates',async()=>{
  try{
   await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('error',reject)});
   const host=await connect(),a=await connect(),b=await connect();
+  const version=await fetch(`http://127.0.0.1:${port}/version`);assert.equal((await version.json()).version,require('./package.json').version);assert.equal(version.headers.get('cache-control'),'no-store');
   assert.equal((await call(host,'auth','test-pin')).ok,true);
   const alice=await call(a,'join',{name:'Alice'}),bob=await call(b,'join',{name:'Bob'});assert.ok(alice.token&&bob.token);assert.notEqual(alice.token,bob.token);assert.notEqual(alice.id,bob.id);
   const reopened=await connect();const rejoined=await call(reopened,'join',{token:alice.token});assert.equal(rejoined.id,alice.id);
