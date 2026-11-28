@@ -21,7 +21,7 @@ test('player can submit a trivia answer and pricing bid from the actual forms',(
 });
 
 test('wager preview reflects the proposed bet and survives live market updates',()=>{
- const dom=new JSDOM('<main id="app"></main>',{url:'http://localhost/',runScripts:'dangerously'});
+ const dom=new JSDOM('<body data-view="market"><main id="app"></main></body>',{url:'http://localhost/',runScripts:'dangerously'});
  const handlers={};dom.window.localStorage.setItem('gn-token','token');
  dom.window.io=()=>({on:(event,fn)=>handlers[event]=fn,emit:(event,data,callback)=>{if(event==='join')callback({id:'alice'});}});
  dom.window.eval(fs.readFileSync('public/app.js','utf8'));
@@ -36,14 +36,14 @@ test('wager preview reflects the proposed bet and survives live market updates',
 });
 
 test('TV shows American odds and updates from incoming market state',()=>{
- const dom=new JSDOM('<body data-view="tv"><main id="app"></main></body>',{url:'http://localhost/',runScripts:'dangerously'});
+ const dom=new JSDOM('<body data-view="tv-market"><main id="app"></main></body>',{url:'http://localhost/',runScripts:'dangerously'});
  const handlers={};dom.window.io=()=>({on:(event,fn)=>handlers[event]=fn,emit:()=>{}});
  dom.window.eval(fs.readFileSync('public/app.js','utf8'));
  const base={players:[],game:null,message:'Hello',markets:[{id:'m1',question:'Will it happen?',status:'open',options:['Yes','No'],bets:[{option:'Yes',amount:900},{option:'No',amount:100}]}]};
  handlers.state(base);assert.match(dom.window.document.body.textContent,/Yes90%−900/);assert.match(dom.window.document.body.textContent,/No10%\+900/);
  base.markets[0].bets.push({option:'No',amount:800});handlers.state(base);assert.match(dom.window.document.body.textContent,/Yes50%\+100/);assert.match(dom.window.document.body.textContent,/No50%\+100/);
  base.players=[{id:'alice',name:'Alice',avatar:'😀',points:0,coins:1000}];base.markets[0].status='closed';handlers.state(base);assert.match(dom.window.document.body.textContent,/Waiting for the result/);
- base.markets[0].status='settled';base.markets[0].outcome='No';base.markets[0].result='No';base.markets[0].bets=[{playerId:'alice',option:'No',amount:100,payout:300},{playerId:'alice',option:'No',amount:50,payout:150}];handlers.state(base);assert.match(dom.window.document.body.textContent,/Winning answer/);assert.match(dom.window.document.body.textContent,/Alice · 450 coins returned/);assert.match(dom.window.document.body.textContent,/150 wagered/);
+ base.markets[0].status='settled';base.markets[0].outcome='No';base.markets[0].result='No';base.markets[0].bets=[{playerId:'alice',option:'No',amount:100,payout:300},{playerId:'alice',option:'No',amount:50,payout:150}];handlers.state(base);let details=dom.window.document.querySelector('details');assert.equal(details.open,false);assert.match(details.querySelector('summary').textContent,/Answer: No/);details.open=true;handlers.state(base);assert.equal(dom.window.document.querySelector('details').open,true);assert.match(dom.window.document.body.textContent,/Winning answer/);assert.match(dom.window.document.body.textContent,/Alice · 450 coins returned/);assert.match(dom.window.document.body.textContent,/150 wagered/);
  base.markets[0].outcome='Yes';handlers.state(base);assert.match(dom.window.document.body.textContent,/All wagers were returned/);
  dom.window.close();
 });

@@ -1,1 +1,1 @@
-{"name":"family-game-night","version":"0.2.6","private":true,"scripts":{"start":"node server.js","test":"node --test"},"dependencies":{"express":"^4.21.2","qrcode":"^1.5.4","socket.io":"^4.8.1"},"devDependencies":{"jsdom":"^31.0.1","socket.io-client":"^4.8.4"}}
+{"name":"family-game-night","version":"0.3.0","private":true,"scripts":{"start":"node server.js","test":"node --test"},"dependencies":{"express":"^4.21.2","qrcode":"^1.5.4","socket.io":"^4.8.1"},"devDependencies":{"jsdom":"^31.0.1","socket.io-client":"^4.8.4"}}

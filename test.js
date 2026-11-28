@@ -13,6 +13,7 @@ test('players, market payouts and card turns survive live updates',async()=>{
   await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('error',reject)});
   const host=await connect(),a=await connect(),b=await connect();
   const version=await fetch(`http://127.0.0.1:${port}/version`);assert.equal((await version.json()).version,require('./package.json').version);assert.equal(version.headers.get('cache-control'),'no-store');
+  const manifest=await (await fetch(`http://127.0.0.1:${port}/manifest.webmanifest`)).json();assert.equal(manifest.display,'standalone');for(const icon of manifest.icons){assert.equal((await fetch(`http://127.0.0.1:${port}${icon.src}`)).status,200)}assert.equal((await fetch(`http://127.0.0.1:${port}/market.html`)).status,200);assert.equal((await fetch(`http://127.0.0.1:${port}/sw.js`)).status,200);
   assert.equal((await call(host,'auth','test-pin')).ok,true);
   const alice=await call(a,'join',{name:'Alice'}),bob=await call(b,'join',{name:'Bob'});assert.ok(alice.token&&bob.token);assert.notEqual(alice.token,bob.token);assert.notEqual(alice.id,bob.id);
   const reopened=await connect();const rejoined=await call(reopened,'join',{token:alice.token});assert.equal(rejoined.id,alice.id);
