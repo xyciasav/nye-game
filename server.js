@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const {version} = require('./package.json');
+const historicalItems = require('./historical-items.json');
 const app = express(), server = http.createServer(app), io = new Server(server);
 const dir = process.env.DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(dir, {recursive:true});
@@ -14,7 +15,7 @@ const initial = () => ({players:[], markets:[], game:null, message:'Welcome to g
 let state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : initial();
 const pin = process.env.HOST_PIN || '1234';
 const save = () => fs.writeFileSync(file, JSON.stringify(state));
-const publicState = () => ({...state, appVersion:version, players:state.players.map(({token,...p})=>p), game:state.game ? {...state.game, answer:undefined, accepted:undefined, item:state.game.type==='pricing'&&['ready','countdown'].includes(state.game.phase)?undefined:state.game.item, bids:state.game.phase === 'revealed' ? state.game.bids : undefined, price:state.game.phase === 'revealed' ? state.game.price : undefined} : null});
+const publicState = () => ({...state, appVersion:version, players:state.players.map(({token,...p})=>p), game:state.game ? {...state.game, answer:undefined, accepted:undefined, item:state.game.type==='pricing'&&['ready','countdown'].includes(state.game.phase)?undefined:state.game.item, bids:state.game.phase === 'revealed' ? state.game.bids : undefined, price:state.game.phase === 'revealed' ? state.game.price : undefined, source:state.game.phase==='revealed'?state.game.source:undefined, sourceUrl:state.game.phase==='revealed'?state.game.sourceUrl:undefined, priceLabel:state.game.phase==='revealed'?state.game.priceLabel:undefined} : null});
 const broadcast = () => { save(); io.emit('state', publicState()); };
 const id = () => crypto.randomUUID();
 const player = token => state.players.find(p=>p.token===token);
@@ -42,6 +43,7 @@ function cancelGameMarket(){if(!state.game?.marketId)return;voidMarket(state.mar
 function createGameMarket(g,question,options,keys){const m={id:id(),question,options,gameOptions:keys,status:'open',bets:[],closesAt:Date.now()+Number(process.env.AUTO_MARKET_MS||120000),automatic:true};g.marketId=m.id;state.markets.unshift(m);scheduleMarketClose(m);}
 function gameCountdownMs(){return Math.max(0,Number(process.env.TRIVIA_COUNTDOWN_MS||15000));}
 function settleGameMarket(g,key){const m=state.markets.find(x=>x.id===g.marketId);if(!m||m.status==='settled')return;const index=m.gameOptions.indexOf(key);if(index<0){voidMarket(m,'Result unavailable. All wagers returned.');return;}settle(m,m.options[index]);}
+function startPricing(item){cancelGameMarket();state.game={type:'pricing',...item,contestants:shuffle(state.players.map(p=>p.id)).slice(0,3),bids:{},phase:'ready'};createGameMarket(state.game,'Who will win the pricing game?',state.game.contestants.map(x=>state.players.find(p=>p.id===x).name),state.game.contestants);}
 app.get('/version',(req,res)=>res.set('Cache-Control','no-store').json({version}));
 app.use(express.static(path.join(__dirname,'public'),{setHeaders:res=>res.setHeader('Cache-Control','no-store')}));
 app.get('/qr',async(req,res)=>{let url=process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`;res.type('png').send(await QRCode.toBuffer(url));});
@@ -63,7 +65,8 @@ io.on('connection',socket=>{
  case 'startTrivia':case 'startGame':if(!g||!['trivia','cards','pricing'].includes(g.type)||g.phase!=='ready')throw Error('Game is not ready to start');{let m=state.markets.find(x=>x.id===g.marketId);g.phase='countdown';g.startsAt=Math.max(Date.now(),m?.status==='open'?m.closesAt:0)+gameCountdownMs();setTimeout(()=>finishGameCountdown(g),Math.max(0,g.startsAt-Date.now())).unref();}break;
  case 'revealTrivia':if(!g||g.type!=='trivia'||g.phase!=='question')throw Error('No trivia question to reveal');g.revealedAnswer=g.accepted[0];g.phase='skipped';g.nextAt=Date.now()+Number(process.env.TRIVIA_RESULT_MS||5000);scheduleTriviaAdvance(g);break;
  case 'nextTrivia':if(!g||g.type!=='trivia'||g.phase!=='result')throw Error('No result to advance');advanceTrivia(g);break;
- case 'pricing': {if(state.players.length<3)throw Error('At least three players needed');let price=Number(a.price);if(!a.item||!Number.isFinite(price)||price<=0)throw Error('Enter an item and price');cancelGameMarket();state.game={type:'pricing',item:String(a.item).slice(0,150),price,contestants:shuffle(state.players.map(p=>p.id)).slice(0,3),bids:{},phase:'ready'};createGameMarket(state.game,'Who will win the pricing game?',state.game.contestants.map(x=>state.players.find(p=>p.id===x).name),state.game.contestants);break;}
+ case 'pricing': {if(state.players.length<3)throw Error('At least three players needed');let price=Number(a.price);if(!a.item||!Number.isFinite(price)||price<=0)throw Error('Enter an item and price');startPricing({item:String(a.item).slice(0,150),price});break;}
+ case 'historicalPricing':{if(state.players.length<3)throw Error('At least three players needed');if(g?.type==='pricing'&&g.phase==='bidding')throw Error('Finish the current pricing round first');const used=state.historicalUsed||[],available=historicalItems.filter(x=>!used.includes(x.id));if(!available.length)throw Error('All historical items have been used this event. Use a custom item or start a new event.');const item=available[crypto.randomInt(available.length)];startPricing({item:item.item,price:item.price,year:item.year,source:item.source,sourceUrl:item.sourceUrl,priceLabel:item.priceLabel,icon:item.icon,historicalId:item.id});state.historicalUsed=[...used,item.id];break;}
  case 'revealPricing':if(!g||g.type!=='pricing'||g.phase!=='bidding'||Object.keys(g.bids).length!==3)throw Error('Waiting for three bids');g.phase='revealed';{let eligible=Object.entries(g.bids).filter(([,v])=>v<=g.price);let best=Math.max(...eligible.map(([,v])=>v));g.winners=eligible.filter(([,v])=>v===best).map(([k])=>k);if(g.winners.length===1)settleGameMarket(g,g.winners[0]);else if(g.winners.length>1)voidMarket(state.markets.find(m=>m.id===g.marketId),'The pricing game tied. All wagers returned.');}break;
  case 'rebid':if(!g||g.type!=='pricing'||g.phase!=='revealed'||g.winners.length)throw Error('Rebid only when everyone went over');g.bids={};g.phase='bidding';break;
  case 'pricingPoints':if(!g||g.type!=='pricing'||g.phase!=='revealed'||g.awarded)throw Error('No unawarded result');if(!Number.isSafeInteger(Number(a.amount)))throw Error('Invalid points');g.winners.forEach(x=>state.players.find(p=>p.id===x).points+=Number(a.amount));g.awarded=true;break;
