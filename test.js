@@ -24,6 +24,12 @@ test('players, market payouts and card turns survive live updates',async()=>{
   state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.players.find(p=>p.name==='Alice').coins,1200);assert.equal(state.players.find(p=>p.name==='Bob').coins,800);
   assert.equal(state.markets[0].bets.find(b=>b.playerId===alice.id).payout,300);
   assert.equal(state.markets[0].bets.find(b=>b.playerId===bob.id).payout,0);
+  assert.equal((await call(host,'action',{type:'market',question:'Timed?',options:['Yes','No'],durationSeconds:1})).ok,true);
+  state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));const timed=state.markets[0];assert.ok(timed.closesAt>Date.now());
+  const closed=new Promise(resolve=>{const listen=s=>{if(s.markets.find(m=>m.id===timed.id)?.status==='closed'){host.off('state',listen);resolve(s)}};host.on('state',listen)});
+  await closed;assert.match((await call(a,'bet',{id:timed.id,token:alice.token,option:'Yes',amount:1})).error,/closed/);
+  assert.equal((await call(host,'action',{type:'settleMarket',id:timed.id,outcome:'Yes'})).ok,true);
+  assert.ok((await call(host,'action',{type:'closeMarket',id:timed.id})).error);
   assert.equal((await call(host,'action',{type:'cards'})).ok,true);
   for(let i=0;i<4;i++)assert.equal((await call(host,'action',{type:'cardResult',correct:true})).ok,true);
   state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'won');
@@ -38,4 +44,11 @@ test('players, market payouts and card turns survive live updates',async()=>{
   assert.equal((await call(a,'answer',{token:alice.token,answer:state.game.accepted[0]})).correct,true);
   state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'result');assert.ok(state.game.nextAt);
  }finally{sockets.forEach(s=>s.close());server.kill();fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('expired prediction closes after the server restarts',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'game-night-restart-')),port=31877;
+ fs.writeFileSync(path.join(dir,'event.json'),JSON.stringify({players:[],game:null,message:'',history:[],markets:[{id:'expired',question:'Done?',options:['Yes','No'],status:'open',bets:[],closesAt:Date.now()-1000}]}));
+ const server=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:String(port),DATA_DIR:dir,HOST_PIN:'test-pin'}});let socket;
+ try{await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('error',reject)});await new Promise(resolve=>setTimeout(resolve,100));socket=io(`http://127.0.0.1:${port}`,{reconnection:false});const state=await new Promise((resolve,reject)=>{socket.once('state',resolve);socket.once('connect_error',reject)});assert.equal(state.markets[0].status,'closed');}finally{socket?.close();server.kill();fs.rmSync(dir,{recursive:true,force:true});}
 });

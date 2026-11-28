@@ -46,3 +46,12 @@ test('TV shows American odds and updates from incoming market state',()=>{
  base.markets[0].outcome='Yes';handlers.state(base);assert.match(dom.window.document.body.textContent,/All wagers were returned/);
  dom.window.close();
 });
+
+test('host can create a prediction with an optional timer',()=>{
+ const dom=new JSDOM('<body data-view="host"><main id="app"></main></body>',{url:'http://localhost/',runScripts:'dangerously'});
+ const handlers={},sent=[];dom.window.sessionStorage.setItem('gn-pin','1234');
+ dom.window.io=()=>({on:(event,fn)=>handlers[event]=fn,emit:(event,data,callback)=>{sent.push({event,data});if(event==='auth')callback({ok:true});else if(callback)callback({ok:true});}});
+ dom.window.eval(fs.readFileSync('public/app.js','utf8'));handlers.state({players:[],markets:[],game:null,message:''});handlers.connect();
+ const form=[...dom.window.document.querySelectorAll('form')].find(f=>f.elements.duration);form.elements.question.value='Will it happen?';form.elements.duration.value='60';form.requestSubmit();
+ const action=sent.find(x=>x.event==='action').data;assert.equal(action.type,'market');assert.equal(action.durationSeconds,'60');assert.deepEqual(Array.from(action.options),['Yes',' No']);dom.window.close();
+});
