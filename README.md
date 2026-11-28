@@ -7,9 +7,10 @@ A self-hosted party-game prototype with a TV display, player phones, and a separ
 Deploy the repository as a Git stack using `compose.yaml`. Set these stack environment variables:
 
 - `HOST_PIN`: a unique host PIN, never the example development PIN.
-- `PUBLIC_URL`: the URL that guests' phones can reach, for example `http://192.168.1.20:3000`. The join QR code uses this address. Do not use `localhost`.
+- `PUBLIC_URL`: the URL that guests' phones can reach, for example `http://192.168.1.20:38651`. The join QR code uses this address. Do not use `localhost`.
+- `HOST_PORT` (optional): the port exposed on the Portainer host; defaults to `38651`. If that port is already in use on your server, choose another and use it in `PUBLIC_URL` as well.
 
-Open `/tv.html` on the TV, `/host.html` on the host phone, and `/` on guest phones. Use the same address for all three. Port 3000 must be reachable from the phones. Keep the `game-night-data` volume when updating or redeploying: it contains player identities, scores, wagers, and the current game.
+Open `/tv.html` on the TV, `/host.html` on the host phone, and `/` on guest phones. Use the same address for all three. The host port (38651 by default) must be reachable from the phones. Keep the `game-night-data` volume when updating or redeploying: it contains player identities, scores, wagers, and the current game.
 
 To run locally, install Node.js 20 or newer, run `npm install`, set `HOST_PIN` and optionally `PUBLIC_URL`, then run `npm start`. The development PIN defaults to `1234`; do not expose a default-PIN instance to the internet.
 

@@ -2,7 +2,7 @@ services:
   game-night:
     build: .
     ports:
-      - "3000:3000"
+      - "${HOST_PORT:-38651}:3000"
     environment:
       HOST_PIN: "${HOST_PIN:?Set HOST_PIN in Portainer}"
       PUBLIC_URL: "${PUBLIC_URL:?Set PUBLIC_URL to the address guests can reach}"
