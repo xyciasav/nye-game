@@ -16,10 +16,14 @@ test('players, market payouts and card turns survive live updates',async()=>{
   const reopened=await connect();const rejoined=await call(reopened,'join',{token:alice.token});assert.equal(rejoined.id,alice.id);
   assert.equal((await call(host,'action',{type:'market',question:'Who?',options:['A','B']})).ok,true);
   let state=JSON.parse(fs.readFileSync(path.join(dir,'event.json'))),market=state.markets[0];
+  const received=new Promise(resolve=>host.once('state',resolve));
   assert.equal((await call(a,'bet',{id:market.id,token:alice.token,option:'A',amount:100})).ok,true);
+  assert.equal((await received).markets[0].bets.length,1);
   assert.equal((await call(b,'bet',{id:market.id,token:bob.token,option:'B',amount:200})).ok,true);
   assert.equal((await call(host,'action',{type:'settleMarket',id:market.id,outcome:'A'})).ok,true);
   state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.players.find(p=>p.name==='Alice').coins,1200);assert.equal(state.players.find(p=>p.name==='Bob').coins,800);
+  assert.equal(state.markets[0].bets.find(b=>b.playerId===alice.id).payout,300);
+  assert.equal(state.markets[0].bets.find(b=>b.playerId===bob.id).payout,0);
   assert.equal((await call(host,'action',{type:'cards'})).ok,true);
   for(let i=0;i<4;i++)assert.equal((await call(host,'action',{type:'cardResult',correct:true})).ok,true);
   state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'won');

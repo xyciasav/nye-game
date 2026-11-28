@@ -33,3 +33,13 @@ test('wager preview reflects the proposed bet and survives live market updates',
  form=dom.window.document.querySelector('form[data-market]');assert.equal(form.elements.option.value,'No');assert.equal(form.elements.amount.value,'100');assert.match(form.querySelector('[data-preview]').textContent,/600 coins/);
  dom.window.close();
 });
+
+test('TV shows American odds and updates from incoming market state',()=>{
+ const dom=new JSDOM('<body data-view="tv"><main id="app"></main></body>',{url:'http://localhost/',runScripts:'dangerously'});
+ const handlers={};dom.window.io=()=>({on:(event,fn)=>handlers[event]=fn,emit:()=>{}});
+ dom.window.eval(fs.readFileSync('public/app.js','utf8'));
+ const base={players:[],game:null,message:'Hello',markets:[{id:'m1',question:'Will it happen?',status:'open',options:['Yes','No'],bets:[{option:'Yes',amount:900},{option:'No',amount:100}]}]};
+ handlers.state(base);assert.match(dom.window.document.body.textContent,/Yes · −900/);assert.match(dom.window.document.body.textContent,/No · \+900/);assert.match(dom.window.document.body.textContent,/return about 550 coins/);
+ base.markets[0].bets.push({option:'No',amount:800});handlers.state(base);assert.match(dom.window.document.body.textContent,/Yes · \+100/);assert.match(dom.window.document.body.textContent,/No · \+100/);
+ dom.window.close();
+});
