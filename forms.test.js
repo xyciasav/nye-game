@@ -43,7 +43,7 @@ test('TV shows American odds and updates from incoming market state',()=>{
  handlers.state(base);assert.match(dom.window.document.body.textContent,/Hello/);assert.match(dom.window.document.body.textContent,/Prediction market/);assert.match(dom.window.document.body.textContent,/Yes90%−900/);assert.match(dom.window.document.body.textContent,/No10%\+900/);
  base.markets[0].bets.push({option:'No',amount:800});handlers.state(base);assert.match(dom.window.document.body.textContent,/Yes50%\+100/);assert.match(dom.window.document.body.textContent,/No50%\+100/);
  base.players=[{id:'alice',name:'Alice',avatar:'😀',points:0,coins:1000}];base.markets[0].status='closed';handlers.state(base);assert.match(dom.window.document.body.textContent,/Waiting for the result/);
- base.markets[0].status='settled';base.markets[0].outcome='No';base.markets[0].result='No';base.markets[0].bets=[{playerId:'alice',option:'No',amount:100,payout:300},{playerId:'alice',option:'No',amount:50,payout:150}];handlers.state(base);let details=dom.window.document.querySelector('details');assert.equal(details.open,false);assert.match(details.querySelector('summary').textContent,/Answer: No/);details.open=true;handlers.state(base);assert.equal(dom.window.document.querySelector('details').open,true);assert.match(dom.window.document.body.textContent,/Winning answer/);assert.match(dom.window.document.body.textContent,/Alice · 450 coins returned/);assert.match(dom.window.document.body.textContent,/150 wagered/);
+ base.markets[0].status='settled';base.markets[0].outcome='No';base.markets[0].result='No';base.markets[0].bets=[{playerId:'alice',option:'No',amount:100,payout:300},{playerId:'alice',option:'No',amount:50,payout:150}];handlers.state(base);let history=dom.window.document.querySelector('[data-history]'),details=dom.window.document.querySelector('details[data-settled]');assert.equal(history.open,false);assert.equal(details.open,false);assert.match(details.querySelector('summary').textContent,/Answer: No/);history.open=true;details.open=true;handlers.state(base);assert.equal(dom.window.document.querySelector('[data-history]').open,true);assert.equal(dom.window.document.querySelector('details[data-settled]').open,true);assert.match(dom.window.document.body.textContent,/Winning answer/);assert.match(dom.window.document.body.textContent,/Alice · 450 coins returned/);assert.match(dom.window.document.body.textContent,/150 wagered/);
  base.markets[0].outcome='Yes';handlers.state(base);assert.match(dom.window.document.body.textContent,/All wagers were returned/);
  dom.window.close();
 });
@@ -55,6 +55,12 @@ test('host can create a prediction with an optional timer',()=>{
  dom.window.eval(fs.readFileSync('public/app.js','utf8'));handlers.state({players:[],markets:[],game:null,message:''});handlers.connect();
  const form=[...dom.window.document.querySelectorAll('form')].find(f=>f.elements.duration);form.elements.question.value='Will it happen?';form.elements.duration.value='2';form.requestSubmit();
  const action=sent.find(x=>x.event==='action').data;assert.equal(action.type,'market');assert.equal(action.durationSeconds,120);assert.deepEqual(Array.from(action.options),['Yes',' No']);dom.window.close();
+});
+
+test('host has a separate games section',()=>{
+ const dom=new JSDOM('<body data-view="host"><main id="app"></main></body>',{url:'http://localhost/host.html?section=games',runScripts:'dangerously'}),handlers={};dom.window.sessionStorage.setItem('gn-pin','1234');
+ dom.window.io=()=>({on:(event,fn)=>handlers[event]=fn,emit:(event,data,cb)=>{if(event==='auth')cb({ok:true})}});dom.window.eval(fs.readFileSync('public/app.js','utf8'));handlers.state({players:[],markets:[],game:null,message:''});handlers.connect();
+ assert.match(dom.window.document.body.textContent,/Start a game/);assert.match(dom.window.document.body.textContent,/Race to safety/);assert.doesNotMatch(dom.window.document.body.textContent,/New prediction/);dom.window.close();
 });
 
 test('reset returns a connected player to the join screen',()=>{
