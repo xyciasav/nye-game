@@ -12,7 +12,8 @@ test('players, market payouts and card turns survive live updates',async()=>{
   await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('error',reject)});
   const host=await connect(),a=await connect(),b=await connect();
   assert.equal((await call(host,'auth','test-pin')).ok,true);
-  const alice=await call(a,'join',{name:'Alice'}),bob=await call(b,'join',{name:'Bob'});assert.ok(alice.token&&bob.token);
+  const alice=await call(a,'join',{name:'Alice'}),bob=await call(b,'join',{name:'Bob'});assert.ok(alice.token&&bob.token);assert.notEqual(alice.token,bob.token);assert.notEqual(alice.id,bob.id);
+  const reopened=await connect();const rejoined=await call(reopened,'join',{token:alice.token});assert.equal(rejoined.id,alice.id);
   assert.equal((await call(host,'action',{type:'market',question:'Who?',options:['A','B']})).ok,true);
   let state=JSON.parse(fs.readFileSync(path.join(dir,'event.json'))),market=state.markets[0];
   assert.equal((await call(a,'bet',{id:market.id,token:alice.token,option:'A',amount:100})).ok,true);
