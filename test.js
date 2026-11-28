@@ -6,7 +6,7 @@ const {io}=require('socket.io-client');
 test('compose image tag matches the application version',()=>{assert.match(fs.readFileSync('compose.yaml','utf8'),new RegExp(`image: game-night:${require('./package.json').version.replaceAll('.','\\.')}(?:\\s|$)`));});
 test('players, market payouts and card turns survive live updates',async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'game-night-'));const port=31876;
- const server=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:String(port),DATA_DIR:dir,HOST_PIN:'test-pin',TRIVIA_COUNTDOWN_MS:'100'}});
+ const server=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:String(port),DATA_DIR:dir,HOST_PIN:'test-pin',TRIVIA_COUNTDOWN_MS:'100',TRIVIA_RESULT_MS:'300'}});
  const sockets=[];const connect=()=>new Promise((resolve,reject)=>{let s=io(`http://127.0.0.1:${port}`,{reconnection:false});s.on('connect',()=>{sockets.push(s);resolve(s)});s.on('connect_error',reject)});
  const call=(s,event,data)=>new Promise(resolve=>s.emit(event,data,resolve));
  try{
@@ -33,6 +33,8 @@ test('players, market payouts and card turns survive live updates',async()=>{
   assert.equal((await call(host,'action',{type:'settleMarket',id:timed.id,outcome:'Yes'})).ok,true);
   assert.ok((await call(host,'action',{type:'closeMarket',id:timed.id})).error);
   assert.equal((await call(host,'action',{type:'cards'})).ok,true);
+  state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'ready');assert.ok((await call(host,'action',{type:'cardResult',correct:true})).error);
+  assert.equal((await call(host,'action',{type:'startGame'})).ok,true);await new Promise(resolve=>setTimeout(resolve,200));
   for(let i=0;i<4;i++)assert.equal((await call(host,'action',{type:'cardResult',correct:true})).ok,true);
   state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'won');
   assert.equal((await call(host,'action',{type:'cardPoints',amount:10})).ok,true);
@@ -43,8 +45,14 @@ test('players, market payouts and card turns survive live updates',async()=>{
   state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'countdown');assert.equal(state.game.question,undefined);
   await new Promise(resolve=>setTimeout(resolve,250));
   state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'question');assert.ok(state.game.question);
+  let before=state.game.question,answer=state.game.accepted[0];assert.equal((await call(host,'action',{type:'revealTrivia'})).ok,true);
+  state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'skipped');assert.equal(state.game.revealedAnswer,answer);assert.deepEqual(Object.values(state.game.progress),[0,0]);
+  await new Promise(resolve=>setTimeout(resolve,450));state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'question');assert.notEqual(state.game.question,before);assert.equal(state.game.revealedAnswer,undefined);
   assert.equal((await call(a,'answer',{token:alice.token,answer:state.game.accepted[0]})).correct,true);
-  state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'result');assert.ok(state.game.nextAt);
+  state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'result');assert.ok(state.game.nextAt);assert.equal(state.game.revealedAnswer,state.game.accepted[0]);
+  const c=await connect();await call(c,'join',{name:'Chris'});assert.equal((await call(host,'action',{type:'pricing',item:'Toaster',price:25})).ok,true);
+  state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'ready');assert.ok((await call(c,'bid',{token:'invalid',bid:10})).error);
+  assert.equal((await call(host,'action',{type:'startGame'})).ok,true);await new Promise(resolve=>setTimeout(resolve,200));state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'bidding');
  }finally{sockets.forEach(s=>s.close());server.kill();fs.rmSync(dir,{recursive:true,force:true});}
 });
 
