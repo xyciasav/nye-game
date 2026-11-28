@@ -5,7 +5,7 @@ const fs=require('node:fs');const os=require('node:os');const path=require('node
 const {io}=require('socket.io-client');
 test('players, market payouts and card turns survive live updates',async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'game-night-'));const port=31876;
- const server=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:String(port),DATA_DIR:dir,HOST_PIN:'test-pin'}});
+ const server=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:String(port),DATA_DIR:dir,HOST_PIN:'test-pin',TRIVIA_COUNTDOWN_MS:'100'}});
  const sockets=[];const connect=()=>new Promise((resolve,reject)=>{let s=io(`http://127.0.0.1:${port}`,{reconnection:false});s.on('connect',()=>{sockets.push(s);resolve(s)});s.on('connect_error',reject)});
  const call=(s,event,data)=>new Promise(resolve=>s.emit(event,data,resolve));
  try{
@@ -24,5 +24,13 @@ test('players, market payouts and card turns survive live updates',async()=>{
   state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'won');
   assert.equal((await call(host,'action',{type:'cardPoints',amount:10})).ok,true);
   assert.equal((await call(host,'action',{type:'cardPoints',amount:10})).error,'No unawarded winner');
+  assert.equal((await call(host,'action',{type:'trivia'})).ok,true);
+  state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'ready');assert.equal(state.game.question,undefined);
+  assert.equal((await call(host,'action',{type:'startTrivia'})).ok,true);
+  state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'countdown');assert.equal(state.game.question,undefined);
+  await new Promise(resolve=>setTimeout(resolve,250));
+  state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'question');assert.ok(state.game.question);
+  assert.equal((await call(a,'answer',{token:alice.token,answer:state.game.accepted[0]})).correct,true);
+  state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'result');assert.ok(state.game.nextAt);
  }finally{sockets.forEach(s=>s.close());server.kill();fs.rmSync(dir,{recursive:true,force:true});}
 });
