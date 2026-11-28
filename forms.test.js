@@ -63,3 +63,10 @@ test('reset returns a connected player to the join screen',()=>{
  dom.window.eval(fs.readFileSync('public/app.js','utf8'));handlers.state({players:[{id:'alice',name:'Alice',avatar:'😀',points:3,coins:1000}],markets:[],game:null,message:''});handlers.connect();assert.match(dom.window.document.body.textContent,/Welcome back/);
  handlers.eventReset();assert.equal(dom.window.localStorage.getItem('gn-token'),null);assert.match(dom.window.document.body.textContent,/Join game night/);dom.window.close();
 });
+
+test('player can place a wager on an automatic prediction',()=>{
+ const dom=new JSDOM('<body data-view="market"><main id="app"></main></body>',{url:'http://localhost/',runScripts:'dangerously'}),handlers={},sent=[];
+ dom.window.localStorage.setItem('gn-token','token');dom.window.io=()=>({on:(event,fn)=>handlers[event]=fn,emit:(event,data,cb)=>{sent.push({event,data});if(event==='join')cb({id:'alice'});else if(cb)cb({ok:true})}});
+ dom.window.eval(fs.readFileSync('public/app.js','utf8'));handlers.state({players:[{id:'alice',name:'Alice',avatar:'😀',points:0,coins:1000}],game:null,message:'',markets:[{id:'auto',automatic:true,question:'Who wins?',status:'open',options:['Alice','Bob'],bets:[]}]});handlers.connect();
+ const form=dom.window.document.querySelector('form[data-market]');form.querySelector('[data-choice="1"]').click();form.elements.amount.value='50';form.requestSubmit();const bet=sent.find(x=>x.event==='bet');assert.equal(bet.data.id,'auto');assert.equal(bet.data.option,'Bob');assert.equal(bet.data.amount,'50');dom.window.close();
+});

@@ -6,7 +6,7 @@ const {io}=require('socket.io-client');
 test('compose image tag matches the application version',()=>{assert.match(fs.readFileSync('compose.yaml','utf8'),new RegExp(`image: game-night:${require('./package.json').version.replaceAll('.','\\.')}(?:\\s|$)`));});
 test('players, market payouts and card turns survive live updates',async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'game-night-'));const port=31876;
- const server=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:String(port),DATA_DIR:dir,HOST_PIN:'test-pin',TRIVIA_COUNTDOWN_MS:'100',TRIVIA_RESULT_MS:'300'}});
+ const server=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:String(port),DATA_DIR:dir,HOST_PIN:'test-pin',TRIVIA_COUNTDOWN_MS:'100',TRIVIA_RESULT_MS:'300',AUTO_MARKET_MS:'800'}});
  const sockets=[];const connect=()=>new Promise((resolve,reject)=>{let s=io(`http://127.0.0.1:${port}`,{reconnection:false});s.on('connect',()=>{sockets.push(s);resolve(s)});s.on('connect_error',reject)});
  const call=(s,event,data)=>new Promise(resolve=>s.emit(event,data,resolve));
  try{
@@ -35,18 +35,19 @@ test('players, market payouts and card turns survive live updates',async()=>{
   assert.ok((await call(host,'action',{type:'closeMarket',id:timed.id})).error);
   assert.equal((await call(host,'action',{type:'cards'})).ok,true);
   state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'ready');assert.ok((await call(host,'action',{type:'cardResult',correct:true})).error);
-  const cardsMarket=state.markets.find(m=>m.id===state.game.marketId);assert.equal(cardsMarket.automatic,true);assert.ok(cardsMarket.closesAt>Date.now()+110000);assert.ok((await call(host,'action',{type:'settleMarket',id:cardsMarket.id,outcome:'Team 1'})).error);
+  const cardsMarket=state.markets.find(m=>m.id===state.game.marketId);assert.equal(cardsMarket.automatic,true);assert.ok(cardsMarket.closesAt>Date.now());assert.ok((await call(host,'action',{type:'settleMarket',id:cardsMarket.id,outcome:'Team 1'})).error);
   assert.equal((await call(a,'bet',{id:cardsMarket.id,token:alice.token,option:'Team 1',amount:50})).ok,true);assert.equal((await call(b,'bet',{id:cardsMarket.id,token:bob.token,option:'Team 2',amount:50})).ok,true);
-  assert.equal((await call(host,'action',{type:'startGame'})).ok,true);await new Promise(resolve=>setTimeout(resolve,200));
+  assert.equal((await call(host,'action',{type:'startGame'})).ok,true);state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'countdown');assert.equal(state.markets.find(m=>m.id===cardsMarket.id).status,'open');assert.equal((await call(b,'bet',{id:cardsMarket.id,token:bob.token,option:'Team 2',amount:5})).ok,true);assert.equal((await call(host,'action',{type:'closeMarket',id:cardsMarket.id})).ok,true);await new Promise(resolve=>setTimeout(resolve,200));
   state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.markets.find(m=>m.id===cardsMarket.id).status,'closed');
   for(let i=0;i<4;i++)assert.equal((await call(host,'action',{type:'cardResult',correct:true})).ok,true);
-  state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'won');assert.equal(state.markets.find(m=>m.id===cardsMarket.id).outcome,'Team 1');assert.equal(state.markets.find(m=>m.id===cardsMarket.id).bets.find(b=>b.playerId===alice.id).payout,100);
+  state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'won');assert.equal(state.markets.find(m=>m.id===cardsMarket.id).outcome,'Team 1');assert.equal(state.markets.find(m=>m.id===cardsMarket.id).bets.find(b=>b.playerId===alice.id).payout,105);
   assert.equal((await call(host,'action',{type:'cardPoints',amount:10})).ok,true);
   assert.equal((await call(host,'action',{type:'cardPoints',amount:10})).error,'No unawarded winner');
   assert.equal((await call(host,'action',{type:'trivia'})).ok,true);
   state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'ready');assert.equal(state.game.question,undefined);const triviaMarket=state.markets.find(m=>m.id===state.game.marketId);assert.ok(triviaMarket.options.includes('Alice'));assert.equal((await call(a,'bet',{id:triviaMarket.id,token:alice.token,option:'Alice',amount:10})).ok,true);
   assert.equal((await call(host,'action',{type:'startTrivia'})).ok,true);
   state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'countdown');assert.equal(state.game.question,undefined);
+  assert.equal((await call(host,'action',{type:'closeMarket',id:triviaMarket.id})).ok,true);
   await new Promise(resolve=>setTimeout(resolve,250));
   state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'question');assert.ok(state.game.question);
   let before=state.game.question,answer=state.game.accepted[0];assert.equal((await call(host,'action',{type:'revealTrivia'})).ok,true);
@@ -56,7 +57,7 @@ test('players, market payouts and card turns survive live updates',async()=>{
   state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'result');assert.ok(state.game.nextAt);assert.equal(state.game.revealedAnswer,state.game.accepted[0]);
   const c=await connect(),chris=await call(c,'join',{name:'Chris'});assert.equal((await call(host,'action',{type:'pricing',item:'Toaster',price:25})).ok,true);
   state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.markets.find(m=>m.id===triviaMarket.id).voided,true);assert.equal(state.markets.find(m=>m.id===triviaMarket.id).bets[0].payout,10);assert.equal(state.game.phase,'ready');assert.ok((await call(c,'bid',{token:'invalid',bid:10})).error);const priceMarket=state.markets.find(m=>m.id===state.game.marketId);assert.equal((await call(a,'bet',{id:priceMarket.id,token:alice.token,option:'Alice',amount:30})).ok,true);
-  assert.equal((await call(host,'action',{type:'startGame'})).ok,true);await new Promise(resolve=>setTimeout(resolve,200));state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'bidding');
+  assert.equal((await call(host,'action',{type:'startGame'})).ok,true);await new Promise(resolve=>setTimeout(resolve,1050));state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.game.phase,'bidding');assert.equal(state.markets.find(m=>m.id===priceMarket.id).status,'closed');
   for(const [s,t,value] of [[a,alice.token,20],[b,bob.token,20],[c,chris.token,30]])assert.equal((await call(s,'bid',{token:t,bid:value})).ok,true);
   assert.equal((await call(host,'action',{type:'revealPricing'})).ok,true);state=JSON.parse(fs.readFileSync(path.join(dir,'event.json')));assert.equal(state.markets.find(m=>m.id===priceMarket.id).voided,true);assert.equal(state.markets.find(m=>m.id===priceMarket.id).bets[0].payout,30);
   assert.ok((await call(a,'action',{type:'resetEvent'})).error);
