@@ -76,7 +76,7 @@ test('players, market payouts and card turns survive live updates',async()=>{
 
 test('expired prediction closes after the server restarts',async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'game-night-restart-')),port=31877;
- fs.writeFileSync(path.join(dir,'event.json'),JSON.stringify({players:[],game:null,message:'',history:[],markets:[{id:'expired',question:'Done?',options:['Yes','No'],status:'open',bets:[],closesAt:Date.now()-1000}]}));
+ fs.writeFileSync(path.join(dir,'event.json'),JSON.stringify({players:[],game:null,message:'',history:[],announcement:{text:'Expired',endsAt:Date.now()-1000},music:{id:'track',videoId:'abcdefghijk',playlistId:null},markets:[{id:'expired',question:'Done?',options:['Yes','No'],status:'open',bets:[],closesAt:Date.now()-1000}]}));
  const server=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:String(port),DATA_DIR:dir,HOST_PIN:'test-pin'}});let socket;
- try{await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('error',reject)});await new Promise(resolve=>setTimeout(resolve,100));socket=io(`http://127.0.0.1:${port}`,{reconnection:false});const state=await new Promise((resolve,reject)=>{socket.once('state',resolve);socket.once('connect_error',reject)});assert.equal(state.markets[0].status,'closed');}finally{socket?.close();server.kill();fs.rmSync(dir,{recursive:true,force:true});}
+ try{await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('error',reject)});await new Promise(resolve=>setTimeout(resolve,100));socket=io(`http://127.0.0.1:${port}`,{reconnection:false});const state=await new Promise((resolve,reject)=>{socket.once('state',resolve);socket.once('connect_error',reject)});assert.equal(state.markets[0].status,'closed');assert.equal(state.announcement,null);assert.equal(state.music.videoId,'abcdefghijk');}finally{socket?.close();server.kill();fs.rmSync(dir,{recursive:true,force:true});}
 });

@@ -11,12 +11,12 @@ const app = express(), server = http.createServer(app), io = new Server(server,{
 const dir = process.env.DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(dir, {recursive:true});
 const file = path.join(dir, 'event.json');
-const initial = () => ({players:[], markets:[], photos:[], game:null, message:'Welcome to game night!', history:[]});
+const initial = () => ({players:[], markets:[], photos:[], game:null, announcement:null, music:null, message:'Welcome to game night!', history:[]});
 let state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : initial();
 state.photos ||= [];
 const pin = process.env.HOST_PIN || '1234';
 const save = () => fs.writeFileSync(file, JSON.stringify(state));
-const publicState = () => ({...state, appVersion:version, players:state.players.map(({token,...p})=>p), game:state.game ? {...state.game, answer:undefined, accepted:undefined, item:state.game.type==='pricing'&&['ready','countdown'].includes(state.game.phase)?undefined:state.game.item, bids:state.game.phase === 'revealed' ? state.game.bids : undefined, price:state.game.phase === 'revealed' ? state.game.price : undefined, source:state.game.phase==='revealed'?state.game.source:undefined, sourceUrl:state.game.phase==='revealed'?state.game.sourceUrl:undefined, priceLabel:state.game.phase==='revealed'?state.game.priceLabel:undefined} : null});
+const publicState = () => ({...state, appVersion:version, joinUrl:process.env.PUBLIC_URL||null, players:state.players.map(({token,...p})=>p), game:state.game ? {...state.game, answer:undefined, accepted:undefined, item:state.game.type==='pricing'&&['ready','countdown'].includes(state.game.phase)?undefined:state.game.item, bids:state.game.phase === 'revealed' ? state.game.bids : undefined, price:state.game.phase === 'revealed' ? state.game.price : undefined, source:state.game.phase==='revealed'?state.game.source:undefined, sourceUrl:state.game.phase==='revealed'?state.game.sourceUrl:undefined, priceLabel:state.game.phase==='revealed'?state.game.priceLabel:undefined} : null});
 const broadcast = () => { save(); io.emit('state', publicState()); };
 const id = () => crypto.randomUUID();
 const player = token => state.players.find(p=>p.token===token);
@@ -41,6 +41,9 @@ if(state.game?.phase==='countdown'&&['trivia','cards','pricing'].includes(state.
 if(state.game?.type==='trivia'&&['result','skipped'].includes(state.game.phase)&&state.game.nextAt)scheduleTriviaAdvance(state.game);
 function scheduleMarketClose(m){if(m.status!=='open'||!Number.isFinite(m.closesAt))return;setTimeout(()=>{if(!state.markets.includes(m)||m.status!=='open')return;if(Date.now()<m.closesAt){scheduleMarketClose(m);return}m.status='closed';broadcast();},Math.min(2147483647,Math.max(0,m.closesAt-Date.now()))).unref();}
 for(const m of state.markets)scheduleMarketClose(m);
+function scheduleAnnouncement(a){if(!a?.endsAt)return;setTimeout(()=>{if(state.announcement!==a)return;if(Date.now()<a.endsAt){scheduleAnnouncement(a);return}state.announcement=null;broadcast()},Math.min(2147483647,Math.max(0,a.endsAt-Date.now()))).unref();}
+if(state.announcement?.endsAt)scheduleAnnouncement(state.announcement);
+function youtubeLink(value){let url;try{url=new URL(String(value))}catch{throw Error('Enter a valid YouTube video or playlist link')}if(url.protocol!=='https:'||!['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtu.be'].includes(url.hostname.toLowerCase()))throw Error('Use a YouTube video or playlist link');const parts=url.pathname.split('/').filter(Boolean),video=url.hostname.toLowerCase()==='youtu.be'?parts[0]:(['shorts','live','embed'].includes(parts[0])?parts[1]:url.searchParams.get('v')),playlist=url.searchParams.get('list');if((video&&!/^[A-Za-z0-9_-]{11}$/.test(video))||(playlist&&!/^[A-Za-z0-9_-]{10,100}$/.test(playlist))||(!video&&!playlist))throw Error('Enter a valid YouTube video or playlist link');return {id:id(),videoId:video||null,playlistId:playlist||null};}
 function settle(m, outcome){if(m.status!=='open' && m.status!=='closed')throw Error('Market is already settled');if(!m.options.includes(outcome))throw Error('Invalid outcome');let win=m.bets.filter(b=>b.option===outcome), pot=m.bets.reduce((s,b)=>s+b.amount,0), total=win.reduce((s,b)=>s+b.amount,0);m.bets.forEach(b=>b.payout=0); if(!total){for(const b of m.bets){b.payout=b.amount;state.players.find(p=>p.id===b.playerId).coins+=b.amount;}m.result='No winning wagers — all wagers returned';}else{let paid=0;win.forEach((b,i)=>{let payout=i===win.length-1?pot-paid:Math.floor(pot*b.amount/total);paid+=payout;b.payout=payout;state.players.find(p=>p.id===b.playerId).coins+=payout;});m.result=outcome;}m.status='settled';m.outcome=outcome;}
 function voidMarket(m,reason){if(!m||m.status==='settled')return;for(const b of m.bets){b.payout=b.amount;const p=state.players.find(x=>x.id===b.playerId);if(p)p.coins+=b.amount;}m.status='settled';m.voided=true;m.outcome='Wagers returned';m.result=reason;}
 function cancelGameMarket(){if(!state.game?.marketId)return;voidMarket(state.markets.find(m=>m.id===state.game.marketId),'Game ended without a result. All wagers returned.');}
@@ -71,7 +74,8 @@ io.on('connection',socket=>{
  case 'cardResult':if(!g||g.type!=='cards'||g.phase!=='playing')throw Error('No card turn in progress');g.indices[g.turn]++;if(a.correct){g.cleared++;if(g.cleared===4){g.phase='won';g.winner=g.turn;settleGameMarket(g,String(g.winner));}}else if(!g.steal){g.steal=true;g.turn=1-g.turn;}else{g.phase='no-winner';settleGameMarket(g,'none');}break;
  case 'cardPoints':if(!g||g.type!=='cards'||g.phase!=='won'||g.awarded)throw Error('No unawarded winner');if(!Number.isSafeInteger(Number(a.amount)))throw Error('Invalid points');g.teams[g.winner].forEach(x=>state.players.find(p=>p.id===x).points+=Number(a.amount));g.awarded=true;break;
  case 'trivia':if(state.players.length<2)throw Error('At least two players needed');cancelGameMarket();state.game={type:'trivia',active:state.players.map(p=>p.id),eliminated:[],pool:shuffle(questions.map((_,i)=>i)),phase:'ready'};createGameMarket(state.game,'Who will win Race to Safety?',state.players.map(p=>p.name),state.players.map(p=>p.id));break;
- case 'casualTrivia':cancelGameMarket();state.game={type:'casual',pool:shuffle(questions.map((_,i)=>i))};casualNext(state.game);break;
+ case 'casualTrivia':if(g?.type==='casual')throw Error('Drop-in trivia is already running');cancelGameMarket();state.game={type:'casual',pool:shuffle(questions.map((_,i)=>i))};casualNext(state.game);break;
+ case 'stopCasual':if(g?.type!=='casual')throw Error('Drop-in trivia is not running');state.game=null;break;
  case 'skipCasual':if(!g||g.type!=='casual'||g.phase!=='question')throw Error('No question to reveal');g.revealedAnswer=g.accepted[0];g.phase='result';g.nextAt=Date.now()+Number(process.env.CASUAL_RESULT_MS||8000);scheduleCasual(g);break;
  case 'startTrivia':case 'startGame':if(!g||!['trivia','cards','pricing'].includes(g.type)||g.phase!=='ready')throw Error('Game is not ready to start');{let m=state.markets.find(x=>x.id===g.marketId);g.phase='countdown';g.startsAt=Math.max(Date.now(),m?.status==='open'?m.closesAt:0)+gameCountdownMs();setTimeout(()=>finishGameCountdown(g),Math.max(0,g.startsAt-Date.now())).unref();}break;
  case 'revealTrivia':if(!g||g.type!=='trivia'||g.phase!=='question')throw Error('No trivia question to reveal');g.revealedAnswer=g.accepted[0];g.phase='skipped';g.nextAt=Date.now()+Number(process.env.TRIVIA_RESULT_MS||5000);scheduleTriviaAdvance(g);break;
@@ -82,6 +86,10 @@ io.on('connection',socket=>{
  case 'rebid':if(!g||g.type!=='pricing'||g.phase!=='revealed'||g.winners.length)throw Error('Rebid only when everyone went over');g.bids={};g.phase='bidding';break;
  case 'pricingPoints':if(!g||g.type!=='pricing'||g.phase!=='revealed'||g.awarded)throw Error('No unawarded result');if(!Number.isSafeInteger(Number(a.amount)))throw Error('Invalid points');g.winners.forEach(x=>state.players.find(p=>p.id===x).points+=Number(a.amount));g.awarded=true;break;
  case 'message':cancelGameMarket();state.message=String(a.message).slice(0,200);state.game=null;break;
+ case 'showAnnouncement':{const text=String(a.text||'').trim(),minutes=a.minutes==null||a.minutes===''?0:Number(a.minutes);if(!text||text.length>200)throw Error('Enter a message of up to 200 characters');if(!Number.isSafeInteger(minutes)||minutes<0||minutes>10080)throw Error('Use a duration between 1 minute and 7 days, or leave it blank');state.announcement={text,endsAt:minutes?Date.now()+minutes*60000:null};scheduleAnnouncement(state.announcement);break;}
+ case 'clearAnnouncement':state.announcement=null;break;
+ case 'setMusic':state.music=youtubeLink(a.url);break;
+ case 'stopMusic':state.music=null;break;
  case 'resetEvent':for(const photo of state.photos){try{fs.unlinkSync(path.join(dir,'photos',photo.id+'.jpg'))}catch(e){if(e.code!=='ENOENT')throw e}}state=initial();save();io.emit('eventReset');break;
  default:throw Error('Unknown action');}
  broadcast();cb({ok:true});}catch(e){cb({error:e.message})}});
