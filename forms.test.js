@@ -76,3 +76,8 @@ test('player can place a wager on an automatic prediction',()=>{
  dom.window.eval(fs.readFileSync('public/app.js','utf8'));handlers.state({players:[{id:'alice',name:'Alice',avatar:'😀',points:0,coins:1000}],game:null,message:'',markets:[{id:'auto',automatic:true,question:'Who wins?',status:'open',options:['Alice','Bob'],bets:[]}]});handlers.connect();
  const form=dom.window.document.querySelector('form[data-market]');form.querySelector('[data-choice="1"]').click();form.elements.amount.value='50';form.requestSubmit();const bet=sent.find(x=>x.event==='bet');assert.equal(bet.data.id,'auto');assert.equal(bet.data.option,'Bob');assert.equal(bet.data.amount,'50');dom.window.close();
 });
+
+test('drop-in trivia keeps a typed answer during live updates',()=>{
+ const dom=new JSDOM('<main id="app"></main>',{url:'http://localhost/',runScripts:'dangerously'}),handlers={};dom.window.localStorage.setItem('gn-token','token');dom.window.io=()=>({on:(event,fn)=>handlers[event]=fn,emit:(event,data,cb)=>{if(event==='join')cb({id:'alice'});}});
+ dom.window.eval(fs.readFileSync('public/app.js','utf8'));const base={players:[{id:'alice',name:'Alice',avatar:'😀',points:0,coins:1000}],markets:[],photos:[],message:'',game:{type:'casual',phase:'question',question:'Which planet?',answered:[],questionEndsAt:Date.now()+30000}};handlers.state(base);handlers.connect();let form=dom.window.document.querySelector('form[data-casual-question]');form.elements.answer.value='mar';handlers.state({...base});form=dom.window.document.querySelector('form[data-casual-question]');assert.equal(form.elements.answer.value,'mar');dom.window.close();
+});
