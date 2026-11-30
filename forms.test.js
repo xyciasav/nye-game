@@ -11,11 +11,11 @@ test('player can submit a trivia answer and pricing bid from the actual forms',(
  dom.window.eval(fs.readFileSync('public/app.js','utf8'));
  const base={players:[{id:'alice',name:'Alice',avatar:'😀',points:0,coins:1000}],markets:[],message:''};
  handlers.state({...base,game:null});handlers.connect();
- handlers.state({...base,game:{type:'trivia',phase:'question',question:'What animal has black and white stripes?',active:['alice'],safe:[],progress:{alice:0},target:1}});
- let form=dom.window.document.querySelector('form');form.elements.answer.value='zebra';form.requestSubmit();
- assert.equal(sent.find(x=>x.event==='answer').data.answer,'zebra');
+ handlers.state({...base,game:{type:'trivia',phase:'question',question:'What animal has black and white stripes?',questionId:'q1',choices:[{id:'A',text:'zebra'},{id:'B',text:'lion'},{id:'C',text:'tiger'},{id:'D',text:'fox'},{id:'E',text:'horse'}],attempted:[],active:['alice'],safe:[],progress:{alice:0},target:1}});
+ dom.window.document.querySelector('[data-choice="A"]').click();
+ assert.equal(sent.find(x=>x.event==='answer').data.choice,'A');assert.equal(sent.find(x=>x.event==='answer').data.questionId,'q1');
  handlers.state({...base,game:{type:'pricing',phase:'bidding',item:'Toaster',contestants:['alice']}});
- form=dom.window.document.querySelector('form');form.elements.bid.value='25';form.requestSubmit();
+ let form=dom.window.document.querySelector('form');form.elements.bid.value='25';form.requestSubmit();
  assert.equal(sent.find(x=>x.event==='bid').data.bid,'25');
  dom.window.close();
 });
@@ -77,9 +77,9 @@ test('player can place a wager on an automatic prediction',()=>{
  const form=dom.window.document.querySelector('form[data-market]');form.querySelector('[data-choice="1"]').click();form.elements.amount.value='50';form.requestSubmit();const bet=sent.find(x=>x.event==='bet');assert.equal(bet.data.id,'auto');assert.equal(bet.data.option,'Bob');assert.equal(bet.data.amount,'50');dom.window.close();
 });
 
-test('drop-in trivia keeps a typed answer during live updates',()=>{
- const dom=new JSDOM('<main id="app"></main>',{url:'http://localhost/',runScripts:'dangerously'}),handlers={};dom.window.localStorage.setItem('gn-token','token');dom.window.io=()=>({on:(event,fn)=>handlers[event]=fn,emit:(event,data,cb)=>{if(event==='join')cb({id:'alice'});}});
- dom.window.eval(fs.readFileSync('public/app.js','utf8'));const base={players:[{id:'alice',name:'Alice',avatar:'😀',points:0,coins:1000}],markets:[],photos:[],message:'',game:{type:'casual',phase:'question',question:'Which planet?',answered:[],questionEndsAt:Date.now()+30000}};handlers.state(base);handlers.connect();let form=dom.window.document.querySelector('form[data-casual-question]');form.elements.answer.value='mar';handlers.state({...base});form=dom.window.document.querySelector('form[data-casual-question]');assert.equal(form.elements.answer.value,'mar');dom.window.close();
+test('drop-in trivia presents five choices and confirms an answer',()=>{
+ const dom=new JSDOM('<main id="app"></main>',{url:'http://localhost/',runScripts:'dangerously'}),handlers={},sent=[];dom.window.localStorage.setItem('gn-token','token');dom.window.io=()=>({on:(event,fn)=>handlers[event]=fn,emit:(event,data,cb)=>{sent.push({event,data});if(event==='join')cb({id:'alice'});else if(cb)cb({correct:true})}});
+ dom.window.eval(fs.readFileSync('public/app.js','utf8'));const base={players:[{id:'alice',name:'Alice',avatar:'😀',points:0,coins:1000}],markets:[],photos:[],message:'',game:{type:'casual',phase:'question',question:'Which planet?',questionId:'q1',choices:['A','B','C','D','E'].map(id=>({id,text:id})),attempted:[],answered:[],questionEndsAt:Date.now()+30000}};handlers.state(base);handlers.connect();assert.equal(dom.window.document.querySelectorAll('button.trivia-choice').length,5);dom.window.document.querySelector('[data-choice="C"]').click();assert.equal(sent.find(x=>x.event==='casualAnswer').data.choice,'C');assert.match(dom.window.document.body.textContent,/10 coins/);dom.window.close();
 });
 
 test('TV shows latest six photos, a safe message and persistent music player',()=>{
