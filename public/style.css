@@ -22,7 +22,7 @@
 
 /* TV broadcast: keep the entire show inside the screen. */
 @media (min-width:850px){
- body.tv.layout-broadcast,body.tv.layout-photos{grid-template-columns:minmax(0,2fr) minmax(330px,1fr);grid-template-rows:60px minmax(0,1fr) clamp(145px,20vh,220px) auto 18px;overflow:hidden}
+ body.tv.layout-broadcast,body.tv.layout-photos{grid-template-columns:minmax(0,3fr) minmax(300px,1fr);grid-template-rows:60px minmax(0,1fr) clamp(145px,20vh,220px) auto 18px;overflow:hidden}
  body.tv.layout-broadcast{grid-template-areas:'head head' 'video party' 'market party' 'photos photos' 'version version'}
  body.tv.layout-photos{grid-template-areas:'head head' 'photos video' 'market party' 'version version';grid-template-rows:60px minmax(0,1fr) clamp(145px,20vh,220px) 18px}
  body.tv.layout-broadcast #app>.tv-side,body.tv.layout-photos #app>.tv-side{overflow:hidden;min-height:0;padding:12px 24px 8px 12px}
