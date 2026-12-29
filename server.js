@@ -12,7 +12,7 @@ const app = express(), server = http.createServer(app), io = new Server(server,{
 const dir = process.env.DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(dir, {recursive:true});
 const file = path.join(dir, 'event.json');
-const initial = () => ({players:[], markets:[], photos:[], game:null, announcement:null, music:null, message:'Welcome to game night!', history:[]});
+const initial = () => ({players:[], markets:[], photos:[], game:null, announcement:null, music:null, tvLayout:'classic', message:'Welcome to game night!', history:[]});
 let state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : initial();
 state.photos ||= [];
 const pin = process.env.HOST_PIN || '1234';
@@ -91,6 +91,7 @@ io.on('connection',socket=>{
  case 'clearAnnouncement':state.announcement=null;break;
  case 'setMusic':state.music=youtubeLink(a.url);break;
  case 'stopMusic':state.music=null;break;
+ case 'setTvLayout':if(!['classic','broadcast','video'].includes(a.layout))throw Error('Invalid TV layout');state.tvLayout=a.layout;break;
  case 'resetEvent':for(const photo of state.photos){try{fs.unlinkSync(path.join(dir,'photos',photo.id+'.jpg'))}catch(e){if(e.code!=='ENOENT')throw e}}state=initial();save();io.emit('eventReset');break;
  default:throw Error('Unknown action');}
  broadcast();cb({ok:true});}catch(e){cb({error:e.message})}});
