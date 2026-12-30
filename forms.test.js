@@ -112,3 +112,15 @@ test('YouTube autoplay is requested only after the player is visible',()=>{
 test('choosing a photo uploads it without a second confirmation',async()=>{
  const dom=new JSDOM('<main id="app"></main>',{url:'http://localhost/',runScripts:'dangerously'}),handlers={},sent=[];dom.window.localStorage.setItem('gn-token','token');dom.window.io=()=>({on:(event,fn)=>handlers[event]=fn,emit:(event,data,cb)=>{sent.push({event,data});if(event==='join')cb({id:'alice'});else if(cb)cb({ok:true})}});dom.window.URL.createObjectURL=()=> 'blob:sample';dom.window.URL.revokeObjectURL=()=>{};dom.window.Image=class{constructor(){this.naturalWidth=100;this.naturalHeight=100}set src(value){queueMicrotask(()=>this.onload())}};dom.window.HTMLCanvasElement.prototype.getContext=()=>({drawImage(){}});dom.window.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/jpeg;base64,/9j/2Q==';dom.window.eval(fs.readFileSync('public/app.js','utf8'));handlers.state({players:[{id:'alice',name:'Alice',avatar:'😀',points:0,coins:1000}],markets:[],photos:[],game:null,message:'Welcome'});handlers.connect();const input=dom.window.document.querySelector('input[type=file]');assert.match(input.parentElement.textContent,/Upload photo/);Object.defineProperty(input,'files',{value:[new dom.window.File(['data'],'photo.jpg',{type:'image/jpeg'})]});input.dispatchEvent(new dom.window.Event('change',{bubbles:true}));await new Promise(resolve=>setTimeout(resolve,0));assert.equal(sent.filter(x=>x.event==='uploadPhoto').length,1);dom.window.close();
 });
+
+test('TV compatibility bundle renders live state',()=>{
+ const dom=new JSDOM('<body data-view="tv"><main id="app"><p id="tv-loading">Connecting</p></main></body>',{url:'http://localhost/tv.html',runScripts:'dangerously'}),handlers={};
+ dom.window.io=()=>({on:(event,fn)=>handlers[event]=fn,emit:()=>{}});
+ dom.window.eval(fs.readFileSync('public/tv-polyfills.js','utf8'));
+ dom.window.eval(fs.readFileSync('public/tv-app.js','utf8'));
+ handlers.state({players:[],markets:[],photos:[],game:null,message:'Welcome to game night!',tvLayout:'broadcast',music:null});
+ assert.equal(dom.window.gameNightTvConnected,true);
+ assert.match(dom.window.document.querySelector('#app').textContent,/Welcome to game night/);
+ assert.equal(dom.window.document.querySelector('#tv-loading'),null);
+ dom.window.close();
+});

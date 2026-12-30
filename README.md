@@ -16,7 +16,7 @@ The app includes a web-app manifest, icons, and a service worker for installing 
 
 To start a fresh event, use **End game night & start over** on the host page and confirm. This permanently removes the current players, scores, coins, predictions, and game; connected guests return to the join screen. The host PIN and deployment settings are unchanged.
 
-The version appears at the bottom of every page and is available at `/version`. The current release is **0.12.1**, built locally by Portainer and tagged `game-night:0.12.1`; this tag does not publish an image to a registry. For updates, fetch the latest Git repository contents in Portainer and redeploy the stack with a rebuild, keeping the existing data volume. Reload the TV and phone pages and check the version at the bottom. If it still shows an older version, check that the stack points to the `main` branch of `https://github.com/xyciasav/nye-game` and that Portainer actually rebuilt and recreated the container. The port and required environment variables remain the same.
+The version appears at the bottom of every page and is available at `/version`. The current release is **0.12.2**, built locally by Portainer and tagged `game-night:0.12.2`; this tag does not publish an image to a registry. For updates, fetch the latest Git repository contents in Portainer and redeploy the stack with a rebuild, keeping the existing data volume. Reload the TV and phone pages and check the version at the bottom. If it still shows an older version, check that the stack points to the `main` branch of `https://github.com/xyciasav/nye-game` and that Portainer actually rebuilt and recreated the container. The port and required environment variables remain the same.
 
 When releasing a change, increment the version in `package.json` and `package-lock.json`, update the image tag in `compose.yaml`, and update the release version in this section so the image and UI identify the same build.
 
@@ -37,3 +37,5 @@ To run locally, install Node.js 20 or newer, run `npm install`, set `HOST_PIN` a
 - Transaction history/corrections, annual events, and automatic year-end bonuses are not implemented yet. Points and coins can be adjusted manually.
 
 This is an early prototype, not ready for an event without a full rehearsal. Player rejoining depends on the same browser retaining its local storage. The host PIN is an access convenience, not a secure account system; use this on a trusted home network. Back up the data volume before updates.
+
+For development: after changing public/app.js, run `npm run build:tv` and commit the generated TV compatibility files. The TV uses these files to support older browsers.
