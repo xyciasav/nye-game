@@ -58,7 +58,7 @@ var esc = function esc(s) {
     }[c];
   });
 };
-var name = function name(id) {
+var playerName = function playerName(id) {
   var p = state.players.find(function (x) {
     return x.id === id;
   });
@@ -322,7 +322,7 @@ function photoGrid() {
     var _state$players$find;
     return "<figure><img src=\"/photo/".concat(esc(photo.id), "\" alt=\"Photo shared by ").concat(esc(((_state$players$find = state.players.find(function (p) {
       return p.id === photo.playerId;
-    })) === null || _state$players$find === void 0 ? void 0 : _state$players$find.name) || 'a guest'), "\"><figcaption>").concat(name(photo.playerId), "</figcaption></figure>");
+    })) === null || _state$players$find === void 0 ? void 0 : _state$players$find.name) || 'a guest'), "\"><figcaption>").concat(playerName(photo.playerId), "</figcaption></figure>");
   }).join(''), "</div></section>");
 }
 function syncPhotos() {
@@ -403,27 +403,27 @@ function gameDisplay() {
       }),
       open = (market === null || market === void 0 ? void 0 : market.status) === 'open';
     return "<span class=\"eyebrow\">Coming up</span><h1>".concat(title, "</h1><h2>").concat(g.phase === 'ready' ? 'Get ready to play!' : 'Starting in <span id="countdown"></span>', "</h2><p class=\"muted\">").concat(open ? 'Place your winner prediction on the Market page before the game starts.' : g.phase === 'ready' ? 'Get ready—the host will start the countdown.' : 'Get ready! The game will begin automatically.', "</p><div class=\"players\">").concat(g.type === 'cards' ? g.teams.map(function (team, i) {
-      return "<div class=\"player\"><strong>Team ".concat(i + 1, "</strong><br>").concat(team.map(name).join('<br>'), "</div>");
+      return "<div class=\"player\"><strong>Team ".concat(i + 1, "</strong><br>").concat(team.map(playerName).join('<br>'), "</div>");
     }).join('') : players.map(function (x) {
-      return "<div class=\"player\">".concat(name(x), "</div>");
+      return "<div class=\"player\">".concat(playerName(x), "</div>");
     }).join(''), "</div>");
   }
   if (g.type === 'cards') {
     var turn = g.teams[g.turn][g.indices[g.turn] % g.teams[g.turn].length];
-    return "<span class=\"eyebrow\">".concat(g.steal ? 'Steal opportunity' : 'Team higher or lower', "</span><h1>").concat(g.phase === 'playing' ? "".concat(name(turn), "\u2019s turn") : g.phase === 'won' ? "Team ".concat(g.winner + 1, " wins!") : 'Round over', "</h1><p class=\"score\">").concat(g.cleared, " / 4 cards cleared</p><div class=\"grid\">").concat(g.teams.map(function (team, i) {
-      return "<div class=\"card\"><h3>TEAM ".concat(i + 1, "</h3>").concat(team.map(name).join('<br>'), "</div>");
+    return "<span class=\"eyebrow\">".concat(g.steal ? 'Steal opportunity' : 'Team higher or lower', "</span><h1>").concat(g.phase === 'playing' ? "".concat(playerName(turn), "\u2019s turn") : g.phase === 'won' ? "Team ".concat(g.winner + 1, " wins!") : 'Round over', "</h1><p class=\"score\">").concat(g.cleared, " / 4 cards cleared</p><div class=\"grid\">").concat(g.teams.map(function (team, i) {
+      return "<div class=\"card\"><h3>TEAM ".concat(i + 1, "</h3>").concat(team.map(playerName).join('<br>'), "</div>");
     }).join(''), "</div>");
   }
-  if (g.type === 'casual') return "<span class=\"eyebrow\">Drop-in trivia \xB7 join anytime</span><h1>".concat(esc(g.question), "</h1>").concat(g.phase === 'question' ? "".concat(view === 'tv' || view === 'host' ? triviaChoices(g) : '', "<p class=\"notice\" data-closes-at=\"").concat(g.questionEndsAt, "\"></p><p class=\"muted\">").concat((g.attempted || []).length, " answered</p>") : "<p class=\"score\">Answer: ".concat(esc(g.revealedChoice), " \xB7 ").concat(esc(g.revealedAnswer), "</p><p class=\"muted\">").concat(g.answered.length ? "".concat(g.answered.map(name).join(', '), " earned 1 point and 10 coins each!") : 'No correct answers this time.', " Next question coming up\u2026</p>"));
-  if (g.type === 'trivia') return "<span class=\"eyebrow\">Race to safety \xB7 ".concat(g.active.length, " players remaining</span><h1>").concat(g.phase === 'won' ? "".concat(name(g.winner), " wins!") : g.phase === 'out-of-questions' ? 'Question pool exhausted' : esc(g.question), "</h1>").concat(g.phase === 'question' && (view === 'tv' || view === 'host') ? triviaChoices(g) : '').concat(g.phase === 'won' ? '<p class="score">Winner earns 10 points and 100 coins!</p>' : '').concat(g.phase === 'result' ? "<p class=\"notice\">".concat(name(g.lastCorrect), " got it!</p>") : '').concat(g.revealedAnswer ? "<p class=\"score\">Answer: ".concat(esc(g.revealedChoice), " \xB7 ").concat(esc(g.revealedAnswer), "</p>") : '').concat(g.phase === 'skipped' ? '<p class="muted">Question skipped. Next question coming up.</p>' : '', "<p class=\"muted\">").concat(g.target, " correct answer").concat(g.target === 1 ? '' : 's', " to safety</p><div class=\"players\">").concat(g.active.map(function (x) {
-    return "<div class=\"player\">".concat(name(x), " \xB7 ").concat(g.progress[x], "/").concat(g.target, " ").concat(g.safe.includes(x) ? '✓ SAFE' : '', "</div>");
+  if (g.type === 'casual') return "<span class=\"eyebrow\">Drop-in trivia \xB7 join anytime</span><h1>".concat(esc(g.question), "</h1>").concat(g.phase === 'question' ? "".concat(view === 'tv' || view === 'host' ? triviaChoices(g) : '', "<p class=\"notice\" data-closes-at=\"").concat(g.questionEndsAt, "\"></p><p class=\"muted\">").concat((g.attempted || []).length, " answered</p>") : "<p class=\"score\">Answer: ".concat(esc(g.revealedChoice), " \xB7 ").concat(esc(g.revealedAnswer), "</p><p class=\"muted\">").concat(g.answered.length ? "".concat(g.answered.map(playerName).join(', '), " earned 1 point and 10 coins each!") : 'No correct answers this time.', " Next question coming up\u2026</p>"));
+  if (g.type === 'trivia') return "<span class=\"eyebrow\">Race to safety \xB7 ".concat(g.active.length, " players remaining</span><h1>").concat(g.phase === 'won' ? "".concat(playerName(g.winner), " wins!") : g.phase === 'out-of-questions' ? 'Question pool exhausted' : esc(g.question), "</h1>").concat(g.phase === 'question' && (view === 'tv' || view === 'host') ? triviaChoices(g) : '').concat(g.phase === 'won' ? '<p class="score">Winner earns 10 points and 100 coins!</p>' : '').concat(g.phase === 'result' ? "<p class=\"notice\">".concat(playerName(g.lastCorrect), " got it!</p>") : '').concat(g.revealedAnswer ? "<p class=\"score\">Answer: ".concat(esc(g.revealedChoice), " \xB7 ").concat(esc(g.revealedAnswer), "</p>") : '').concat(g.phase === 'skipped' ? '<p class="muted">Question skipped. Next question coming up.</p>' : '', "<p class=\"muted\">").concat(g.target, " correct answer").concat(g.target === 1 ? '' : 's', " to safety</p><div class=\"players\">").concat(g.active.map(function (x) {
+    return "<div class=\"player\">".concat(playerName(x), " \xB7 ").concat(g.progress[x], "/").concat(g.target, " ").concat(g.safe.includes(x) ? '✓ SAFE' : '', "</div>");
   }).join(''), "</div>");
-  if (g.type === 'pricing') return "<span class=\"eyebrow\">".concat(g.year ? "The price in ".concat(g.year) : 'The price is…', "</span><h1>").concat(g.icon ? "".concat(esc(g.icon), " ") : '').concat(esc(g.item), "</h1><p class=\"muted\">Contestants: ").concat(g.contestants.map(name).join(' · '), "</p>").concat(g.phase === 'revealed' ? "<p class=\"score\">".concat(g.year ? "".concat(g.year, " price") : 'Actual price', ": $").concat(g.price.toFixed(2), "</p>").concat(g.sourceUrl ? "<p><small>".concat(esc(g.priceLabel), " \xB7 <a href=\"").concat(esc(g.sourceUrl), "\" target=\"_blank\" rel=\"noopener noreferrer\">").concat(esc(g.source), " \u2197</a></small></p>") : '').concat(Object.entries(g.bids).map(function (_ref) {
+  if (g.type === 'pricing') return "<span class=\"eyebrow\">".concat(g.year ? "The price in ".concat(g.year) : 'The price is…', "</span><h1>").concat(g.icon ? "".concat(esc(g.icon), " ") : '').concat(esc(g.item), "</h1><p class=\"muted\">Contestants: ").concat(g.contestants.map(playerName).join(' · '), "</p>").concat(g.phase === 'revealed' ? "<p class=\"score\">".concat(g.year ? "".concat(g.year, " price") : 'Actual price', ": $").concat(g.price.toFixed(2), "</p>").concat(g.sourceUrl ? "<p><small>".concat(esc(g.priceLabel), " \xB7 <a href=\"").concat(esc(g.sourceUrl), "\" target=\"_blank\" rel=\"noopener noreferrer\">").concat(esc(g.source), " \u2197</a></small></p>") : '').concat(Object.entries(g.bids).map(function (_ref) {
     var _ref2 = _slicedToArray(_ref, 2),
       id = _ref2[0],
       b = _ref2[1];
-    return "<div class=\"player\">".concat(name(id), " \xB7 $").concat(b.toFixed(2), "</div>");
-  }).join(''), "<p class=\"notice\">").concat(g.winners.length ? g.winners.map(name).join(' & ') + ' wins!' : 'Everyone went over — bid again!', "</p>") : '<p class="notice">Bids are in progress…</p>');
+    return "<div class=\"player\">".concat(playerName(id), " \xB7 $").concat(b.toFixed(2), "</div>");
+  }).join(''), "<p class=\"notice\">").concat(g.winners.length ? g.winners.map(playerName).join(' & ') + ' wins!' : 'Everyone went over — bid again!', "</p>") : '<p class="notice">Bids are in progress…</p>');
   return '';
 }
 function americanOdds(total, side) {
@@ -462,7 +462,7 @@ function marketResult(m) {
     var _ref4 = _slicedToArray(_ref3, 2),
       id = _ref4[0],
       v = _ref4[1];
-    return "<div class=\"player\">".concat(name(id), " \xB7 <strong>").concat(v.payout, " coins returned</strong> <small>(").concat(v.wager, " wagered)</small></div>");
+    return "<div class=\"player\">".concat(playerName(id), " \xB7 <strong>").concat(v.payout, " coins returned</strong> <small>(").concat(v.wager, " wagered)</small></div>");
   }).join(''), "</div></div>");
 }
 function markets() {
@@ -487,7 +487,7 @@ function markets() {
         odds = americanOdds(total, n);
       return canBet ? "<button type=\"button\" class=\"prediction-choice\" data-choice=\"".concat(i, "\" aria-pressed=\"false\" onclick=\"choosePrediction(this)\"><span>").concat(esc(o), "</span><strong>").concat(pct, "</strong><small>").concat(odds, "</small></button>") : "<div class=\"prediction-choice prediction-display\"><span>".concat(esc(o), "</span><strong>").concat(pct, "</strong><small>").concat(odds, "</small></div>");
     }).join('');
-    var content = "<div class=\"row\"><span class=\"eyebrow\">".concat(m.automatic ? 'Automatic · ' : m.partySuggestion ? 'Party idea · ' : m.submittedBy ? 'Guest idea · ' : '').concat(esc(m.status), " \xB7 ").concat(total, " coins in pot</span>").concat(m.status === 'open' && m.closesAt ? "<span class=\"notice\" data-closes-at=\"".concat(m.closesAt, "\"></span>") : '', "</div>").concat(m.status !== 'settled' ? "<h3>".concat(esc(m.question), "</h3>") : '').concat(m.submittedBy ? "<small>Suggested by ".concat(name(m.submittedBy), "</small>") : '').concat(marketResult(m)).concat(m.automatic && m.status === 'open' ? '<p><small>Closes when the timer ends or the host closes betting.</small></p>' : '').concat(canBet ? "<form data-market=\"".concat(esc(m.id), "\" onsubmit=\"bet(event,'").concat(m.id, "')\"><input type=\"hidden\" name=\"option\" value=\"\"><div class=\"prediction-choices\">").concat(options, "</div><p><small>Share of wagers \xB7 returns can change</small></p><label>Wager in coins</label><input name=\"amount\" type=\"number\" min=\"1\" step=\"1\" required placeholder=\"100\" oninput=\"updateWagerPreview(this.form)\"><p class=\"notice\" data-preview>Choose an answer and enter a wager.</p><button>Place wager</button></form>") : "<div class=\"prediction-choices\">".concat(options, "</div><p><small>Share of wagers \xB7 returns can change</small></p>")).concat(['player', 'market'].includes(view) && mine.length ? "<p>Your wagers: ".concat(mine.reduce(function (s, b) {
+    var content = "<div class=\"row\"><span class=\"eyebrow\">".concat(m.automatic ? 'Automatic · ' : m.partySuggestion ? 'Party idea · ' : m.submittedBy ? 'Guest idea · ' : '').concat(esc(m.status), " \xB7 ").concat(total, " coins in pot</span>").concat(m.status === 'open' && m.closesAt ? "<span class=\"notice\" data-closes-at=\"".concat(m.closesAt, "\"></span>") : '', "</div>").concat(m.status !== 'settled' ? "<h3>".concat(esc(m.question), "</h3>") : '').concat(m.submittedBy ? "<small>Suggested by ".concat(playerName(m.submittedBy), "</small>") : '').concat(marketResult(m)).concat(m.automatic && m.status === 'open' ? '<p><small>Closes when the timer ends or the host closes betting.</small></p>' : '').concat(canBet ? "<form data-market=\"".concat(esc(m.id), "\" onsubmit=\"bet(event,'").concat(m.id, "')\"><input type=\"hidden\" name=\"option\" value=\"\"><div class=\"prediction-choices\">").concat(options, "</div><p><small>Share of wagers \xB7 returns can change</small></p><label>Wager in coins</label><input name=\"amount\" type=\"number\" min=\"1\" step=\"1\" required placeholder=\"100\" oninput=\"updateWagerPreview(this.form)\"><p class=\"notice\" data-preview>Choose an answer and enter a wager.</p><button>Place wager</button></form>") : "<div class=\"prediction-choices\">".concat(options, "</div><p><small>Share of wagers \xB7 returns can change</small></p>")).concat(['player', 'market'].includes(view) && mine.length ? "<p>Your wagers: ".concat(mine.reduce(function (s, b) {
       return s + b.amount;
     }, 0), " coins").concat(m.status === 'settled' && mine.every(function (b) {
       return Number.isInteger(b.payout);
@@ -658,7 +658,7 @@ function hostView() {
     var _state$players$find2;
     return "<div class=\"photo-admin\"><img src=\"/photo/".concat(esc(photo.id), "\" alt=\"Photo shared by ").concat(esc(((_state$players$find2 = state.players.find(function (p) {
       return p.id === photo.playerId;
-    })) === null || _state$players$find2 === void 0 ? void 0 : _state$players$find2.name) || 'a guest'), "\"><span>").concat(name(photo.playerId), "</span><button class=\"danger\" onclick=\"removePhoto('").concat(photo.id, "')\">Remove</button></div>");
+    })) === null || _state$players$find2 === void 0 ? void 0 : _state$players$find2.name) || 'a guest'), "\"><span>").concat(playerName(photo.playerId), "</span><button class=\"danger\" onclick=\"removePhoto('").concat(photo.id, "')\">Remove</button></div>");
   }).join('') || '<p class="muted">No photos yet.</p>', "</div><div class=\"card\"><h3>End game night</h3><p class=\"muted\">Remove everyone and reset scores, coins, predictions, photos, and the current game.</p><button class=\"danger\" onclick=\"resetEvent()\">End game night &amp; start over</button></div><h2>Players & scores</h2>").concat(leader());
 }
 function render() {

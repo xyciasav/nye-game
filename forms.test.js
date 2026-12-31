@@ -116,10 +116,13 @@ test('choosing a photo uploads it without a second confirmation',async()=>{
 test('TV compatibility bundle renders live state',()=>{
  const dom=new JSDOM('<body data-view="tv"><main id="app"><p id="tv-loading">Connecting</p></main></body>',{url:'http://localhost/tv.html',runScripts:'dangerously'}),handlers={};
  dom.window.io=()=>({on:(event,fn)=>handlers[event]=fn,emit:()=>{}});
+ Object.defineProperty(dom.window,'name',{configurable:true,get:()=>'',set:()=>{}});
  dom.window.eval(fs.readFileSync('public/tv-polyfills.js','utf8'));
  dom.window.eval(fs.readFileSync('public/tv-app.js','utf8'));
- handlers.state({players:[],markets:[],photos:[],game:null,message:'Welcome to game night!',tvLayout:'broadcast',music:null});
+ handlers.state({players:[{id:'alice',name:'Alice',avatar:'😀',points:0,coins:1000}],markets:[],photos:[{id:'photo1',playerId:'alice'}],game:null,message:'Welcome to game night!',tvLayout:'broadcast',music:null});
  assert.equal(dom.window.gameNightTvConnected,true);
+ assert.equal(dom.window.document.querySelector('.tv-photo-grid img').getAttribute('src'),'/photo/photo1');
+ assert.match(dom.window.document.querySelector('.tv-photo-grid figcaption').textContent,/Alice/);
  assert.match(dom.window.document.querySelector('#app').textContent,/Welcome to game night/);
  assert.equal(dom.window.document.querySelector('#tv-loading'),null);
  dom.window.close();
