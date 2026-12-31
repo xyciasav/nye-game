@@ -52,3 +52,12 @@
 .tv-prediction{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#211a3a;border:1px solid #ffffff1c;border-radius:14px;padding:12px 16px;min-width:0}
 .tv-prediction-copy{min-width:0;flex:1}.tv-prediction-copy h3{margin:5px 0;font-size:clamp(16px,1.25vw,22px);overflow-wrap:anywhere}.tv-prediction-copy .notice{font-size:12px}.tv-prediction-options{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.tv-prediction-options>div{min-width:82px;padding:7px 12px;border-radius:10px;background:#383050;display:flex;align-items:center;gap:8px}.tv-prediction-options strong{font-size:20px}.tv-prediction-options small{white-space:nowrap}
 @media(max-width:600px){.tv-prediction{align-items:flex-start;flex-direction:column}.tv-prediction-options{justify-content:flex-start}}
+
+/* Keep trivia in a full-height sidebar when a photo takes the main stage. */
+@media (min-width:850px){
+ body.tv.layout-photos{grid-template-columns:minmax(0,2fr) minmax(340px,1fr);grid-template-rows:60px minmax(110px,22vh) minmax(0,1fr) clamp(145px,20vh,220px) 18px;grid-template-areas:'head head' 'photos video' 'photos party' 'market party' 'version version'}
+ body.tv.layout-photos>.music-panel{padding:8px 20px 4px 12px}
+ body.tv.layout-photos.tv-playing .tv-layout aside{display:none}
+ body.tv.layout-photos.tv-playing .hero{align-items:start}
+ body.tv.layout-photos.tv-playing .hero .qr{width:64px}
+}

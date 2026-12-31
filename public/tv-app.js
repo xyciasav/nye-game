@@ -221,6 +221,7 @@ function syncMusic() {
 function syncTvLayout() {
   var _state$photos;
   if (view !== 'tv') return;
+  document.body.classList.toggle('tv-playing', !!state.game);
   var hasPhotos = !!((_state$photos = state.photos) !== null && _state$photos !== void 0 && _state$photos.length),
     photos = !!state.music && hasPhotos && (state.tvLayout === 'photos' || photoSpotlight);
   document.body.classList.toggle('layout-photos', photos);
