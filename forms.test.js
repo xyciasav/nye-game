@@ -139,3 +139,18 @@ test('TV layout selections work with missing content and cancel a photo spotligh
  handlers.state({...base,tvLayoutRevision:'four',photos:[{id:'photo1',playerId:'unknown'}]});assert.ok(dom.window.document.body.classList.contains('layout-broadcast'));assert.ok(!dom.window.document.body.classList.contains('layout-photos'));
  handlers.state({...base,tvLayout:'video',tvLayoutRevision:'five'});assert.ok(dom.window.document.body.classList.contains('layout-video'));dom.window.close();
 });
+
+
+test('TV requests autoplay without IntersectionObserver and reports YouTube playback problems',async()=>{
+ const dom=new JSDOM('<body data-view="tv"><main id="app"></main></body>',{url:'http://localhost/tv.html',runScripts:'dangerously'}),handlers={};let events;
+ dom.window.io=()=>({on:(event,fn)=>handlers[event]=fn,emit:()=>{}});dom.window.YT={Player:function(frame,options){events=options.events}};
+ dom.window.eval(fs.readFileSync('public/tv-app.js','utf8'));handlers.state({players:[],markets:[],photos:[],game:null,message:'Welcome',tvLayout:'broadcast',music:{id:'track1',videoId:'abcdefghijk'}});
+ const frame=dom.window.document.querySelector('.music-panel iframe');assert.match(frame.src,/autoplay=1/);assert.match(frame.src,/enablejsapi=1/);frame.dispatchEvent(new dom.window.Event('load'));await new Promise(resolve=>setTimeout(resolve,0));
+ const status=dom.window.document.querySelector('.tv-video-status');events.onAutoplayBlocked();assert.match(status.textContent,/Autoplay was blocked/);assert.equal(status.hidden,false);events.onStateChange({data:1});assert.equal(status.hidden,true);events.onError({data:150});assert.match(status.textContent,/cannot be embedded/);assert.equal(status.hidden,false);dom.window.close();
+});
+
+test('playlist-only YouTube links use the documented playlist embed URL',()=>{
+ const dom=new JSDOM('<body data-view="tv"><main id="app"></main></body>',{url:'http://localhost/tv.html',runScripts:'dangerously'}),handlers={};
+ dom.window.io=()=>({on:(event,fn)=>handlers[event]=fn,emit:()=>{}});dom.window.eval(fs.readFileSync('public/tv-app.js','utf8'));handlers.state({players:[],markets:[],photos:[],game:null,message:'Welcome',tvLayout:'broadcast',music:{id:'playlist',videoId:null,playlistId:'PL1234567890'}});
+ const url=new URL(dom.window.document.querySelector('.music-panel iframe').src);assert.equal(url.pathname,'/embed');assert.equal(url.searchParams.get('listType'),'playlist');assert.equal(url.searchParams.get('list'),'PL1234567890');assert.equal(url.searchParams.get('autoplay'),'1');dom.window.close();
+});
