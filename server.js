@@ -92,7 +92,7 @@ io.on('connection',socket=>{
  case 'clearAnnouncement':state.announcement=null;break;
  case 'setMusic':state.music=youtubeLink(a.url);break;
  case 'stopMusic':state.music=null;break;
- case 'setTvLayout':if(!['classic','broadcast','video','photos'].includes(a.layout))throw Error('Invalid TV layout');state.tvLayout=a.layout;break;
+ case 'setTvLayout':if(!['classic','broadcast','video','photos'].includes(a.layout))throw Error('Invalid TV layout');state.tvLayout=a.layout;state.tvLayoutRevision=id();break;
  case 'resetEvent':for(const photo of state.photos){try{fs.unlinkSync(path.join(dir,'photos',photo.id+'.jpg'))}catch(e){if(e.code!=='ENOENT')throw e}}state=initial();save();io.emit('eventReset');break;
  default:throw Error('Unknown action');}
  broadcast();cb({ok:true});}catch(e){cb({error:e.message})}});
