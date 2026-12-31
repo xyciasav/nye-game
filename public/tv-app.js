@@ -47,7 +47,9 @@ var photoSpotlight = false,
   photoSpotlightTimer = null,
   musicLoadCleanup = null,
   tvPage = 0,
-  youtubeApiPromise = null;
+  youtubeApiPromise = null,
+  musicSwitchTimer = null,
+  musicPendingId = null;
 function youtubeApi() {
   var _window$YT;
   if ((_window$YT = window.YT) !== null && _window$YT !== void 0 && _window$YT.Player) return Promise.resolve(window.YT);
@@ -168,13 +170,48 @@ function submitAnnouncement(e) {
     minutes: e.target.elements.minutes.value
   });
 }
-function submitMusic(e) {
+function submitFeed(e, slot) {
   e.preventDefault();
-  send('setMusic', {
-    url: e.target.elements.url.value
+  send('setFeed', {
+    slot: slot,
+    url: e.target.elements.url.value,
+    label: e.target.elements.label.value
   });
 }
+function feedUrl(feed) {
+  if (!feed) return '';
+  var params = new URLSearchParams();
+  if (feed.videoId) params.set('v', feed.videoId);
+  if (feed.playlistId) params.set('list', feed.playlistId);
+  return feed.videoId ? 'https://www.youtube.com/watch?' + params : 'https://www.youtube.com/playlist?' + params;
+}
 function syncMusic() {
+  var _state$music;
+  if (!musicPanel) return;
+  var nextId = (state === null || state === void 0 || (_state$music = state.music) === null || _state$music === void 0 ? void 0 : _state$music.id) || null,
+    currentId = musicPanel.dataset.track || null;
+  if (nextId && currentId && nextId !== currentId) {
+    if (musicPendingId === nextId) return;
+    clearTimeout(musicSwitchTimer);
+    musicPendingId = nextId;
+    musicPanel.classList.add('feed-switching');
+    musicSwitchTimer = setTimeout(function () {
+      musicSwitchTimer = null;
+      musicPendingId = null;
+      renderMusic();
+      setTimeout(function () {
+        if (!musicPendingId && musicPanel.dataset.track === nextId) musicPanel.classList.remove('feed-switching');
+      }, 30);
+    }, 350);
+    return;
+  }
+  clearTimeout(musicSwitchTimer);
+  musicSwitchTimer = null;
+  musicPendingId = null;
+  musicPanel.classList.remove('feed-switching');
+  renderMusic();
+}
+function renderMusic() {
   if (!musicPanel) return;
   var music = state === null || state === void 0 ? void 0 : state.music;
   if (!music) {
@@ -708,7 +745,12 @@ function hostView() {
       id = _ref6[0],
       label = _ref6[1];
     return "<button class=\"".concat((state.tvLayout || 'classic') === id ? '' : 'secondary', "\" aria-pressed=\"").concat((state.tvLayout || 'classic') === id, "\" onclick=\"send('setTvLayout',{layout:'").concat(id, "'})\">").concat(label, "</button>");
-  }).join(''), "</div>").concat(!state.music ? '<p class="muted">Add a YouTube link below to play video.</p>' : '').concat(!((_state$photos = state.photos) !== null && _state$photos !== void 0 && _state$photos.length) ? '<p class="muted">Photos + video will show guest photos as they are uploaded.</p>' : '', "</div><div class=\"grid\"><div class=\"card\"><h3>Drop-in trivia</h3><p class=\"muted\">").concat((g === null || g === void 0 ? void 0 : g.type) === 'casual' ? 'On · guests can join anytime' : 'Off', "</p>").concat((g === null || g === void 0 ? void 0 : g.type) === 'casual' ? '<button class="secondary" onclick="send(&quot;stopCasual&quot;)">Turn trivia off</button>' : '<button onclick="startCasualTrivia()">Turn trivia on</button>', "</div><div class=\"card\"><h3>Message on TV</h3><form data-draft=\"announcement\" onsubmit=\"submitAnnouncement(event)\"><label>Message</label><input name=\"text\" maxlength=\"200\" required placeholder=\"Welcome to the party!\"><label>Countdown in minutes (optional)</label><input name=\"minutes\" type=\"number\" min=\"1\" max=\"10080\" step=\"1\" placeholder=\"Leave blank to keep showing\"><button>Show message</button></form>").concat(state.announcement ? '<button class="secondary" onclick="send(&quot;clearAnnouncement&quot;)">Remove message</button>' : '', "</div><div class=\"card\"><h3>YouTube video or music</h3><form data-draft=\"music\" onsubmit=\"submitMusic(event)\"><label>YouTube live stream, video or playlist link</label><input name=\"url\" type=\"url\" required placeholder=\"https://www.youtube.com/...\"><button>Load on TV</button></form><p class=\"muted\">The TV tries to play automatically with sound. If your browser blocks it, press play on the TV. For YouTube Premium, sign in to YouTube in the TV browser.</p>").concat(state.music ? '<button class="secondary" onclick="send(&quot;stopMusic&quot;)">Stop music</button>' : '', "</div></div><div class=\"card\"><h3>Games</h3><p class=\"muted\">Start a game or manage the current round.</p><a class=\"button\" href=\"/host.html?section=games\">Open game controls \u2192</a></div><div class=\"grid\"><div class=\"card\"><h3>New prediction</h3><button class=\"secondary\" onclick=\"send('partySuggestion')\">Generate player idea</button><form onsubmit=\"createMarket(event)\"><input name=\"question\" required placeholder=\"Will Sarah win?\"><label>Answers, separated by commas</label><input name=\"options\" value=\"Yes, No\" required><label>Close betting after (minutes, optional)</label><input name=\"duration\" type=\"number\" min=\"1\" max=\"10080\" step=\"1\" placeholder=\"No timer \u2014 close manually\"><button>Open prediction</button></form></div><div class=\"card\"><h3>Adjust a balance</h3><form onsubmit=\"event.preventDefault();send(this.kind.value,{playerId:this.player.value,amount:Number(this.amount.value)})\"><select name=\"player\">").concat(state.players.map(function (p) {
+  }).join(''), "</div>").concat(!state.music ? '<p class="muted">Add a YouTube link below to play video.</p>' : '').concat(!((_state$photos = state.photos) !== null && _state$photos !== void 0 && _state$photos.length) ? '<p class="muted">Photos + video will show guest photos as they are uploaded.</p>' : '', "</div><div class=\"grid\"><div class=\"card\"><h3>Drop-in trivia</h3><p class=\"muted\">").concat((g === null || g === void 0 ? void 0 : g.type) === 'casual' ? 'On · guests can join anytime' : 'Off', "</p>").concat((g === null || g === void 0 ? void 0 : g.type) === 'casual' ? '<button class="secondary" onclick="send(&quot;stopCasual&quot;)">Turn trivia off</button>' : '<button onclick="startCasualTrivia()">Turn trivia on</button>', "</div><div class=\"card\"><h3>Message on TV</h3><form data-draft=\"announcement\" onsubmit=\"submitAnnouncement(event)\"><label>Message</label><input name=\"text\" maxlength=\"200\" required placeholder=\"Welcome to the party!\"><label>Countdown in minutes (optional)</label><input name=\"minutes\" type=\"number\" min=\"1\" max=\"10080\" step=\"1\" placeholder=\"Leave blank to keep showing\"><button>Show message</button></form>").concat(state.announcement ? '<button class="secondary" onclick="send(&quot;clearAnnouncement&quot;)">Remove message</button>' : '', "</div><div class=\"card\"><h3>YouTube feeds</h3><p class=\"muted\">Save two feeds, then choose which one plays on the TV.</p><div class=\"feed-slots\">").concat([0, 1].map(function (slot) {
+    var _state$feeds;
+    var feed = ((_state$feeds = state.feeds) === null || _state$feeds === void 0 ? void 0 : _state$feeds[slot]) || (slot === 0 && !state.feeds ? state.music : null),
+      active = state.activeFeed === slot || !state.feeds && slot === 0 && state.music;
+    return "<div class=\"feed-slot\"><div class=\"feed-slot-heading\"><strong>Feed ".concat(slot + 1, "</strong><span class=\"").concat(active ? 'feed-live' : 'muted', "\">").concat(active ? '● LIVE' : feed ? 'Ready' : 'Empty', "</span></div><form data-draft=\"feed-").concat(slot, "\" onsubmit=\"submitFeed(event,").concat(slot, ")\"><label>Feed name</label><input name=\"label\" maxlength=\"60\" value=\"").concat(esc((feed === null || feed === void 0 ? void 0 : feed.label) || ''), "\" placeholder=\"e.g. Times Square\"><label>YouTube link</label><input name=\"url\" type=\"url\" required value=\"").concat(esc(feedUrl(feed)), "\" placeholder=\"https://www.youtube.com/...\"><button class=\"secondary\">Save feed</button></form>").concat(feed ? "<div class=\"feed-actions\"><button ".concat(active ? 'disabled' : '', " onclick=\"send('activateFeed',{slot:").concat(slot, "})\">").concat(active ? 'Playing on TV' : 'Play on TV', "</button><button class=\"secondary\" onclick=\"send('removeFeed',{slot:").concat(slot, "})\">Remove</button></div>") : '', "</div>");
+  }).join(''), "</div><p class=\"muted\">Videos try to play with sound. If blocked, press play on the TV. Sign in to YouTube in that browser for Premium.</p>").concat(state.music ? '<button class="secondary" onclick="send(&quot;stopMusic&quot;)">Stop video</button>' : '', "</div></div><div class=\"card\"><h3>Games</h3><p class=\"muted\">Start a game or manage the current round.</p><a class=\"button\" href=\"/host.html?section=games\">Open game controls \u2192</a></div><div class=\"grid\"><div class=\"card\"><h3>New prediction</h3><button class=\"secondary\" onclick=\"send('partySuggestion')\">Generate player idea</button><form onsubmit=\"createMarket(event)\"><input name=\"question\" required placeholder=\"Will Sarah win?\"><label>Answers, separated by commas</label><input name=\"options\" value=\"Yes, No\" required><label>Close betting after (minutes, optional)</label><input name=\"duration\" type=\"number\" min=\"1\" max=\"10080\" step=\"1\" placeholder=\"No timer \u2014 close manually\"><button>Open prediction</button></form></div><div class=\"card\"><h3>Adjust a balance</h3><form onsubmit=\"event.preventDefault();send(this.kind.value,{playerId:this.player.value,amount:Number(this.amount.value)})\"><select name=\"player\">").concat(state.players.map(function (p) {
     return "<option value=\"".concat(p.id, "\">").concat(esc(p.name), "</option>");
   }).join(''), "</select><select name=\"kind\"><option value=\"points\">Game points</option><option value=\"coins\">Coins</option></select><input name=\"amount\" type=\"number\" required placeholder=\"Amount (use minus to subtract)\"><button>Apply adjustment</button></form></div></div><h2>Predictions</h2>").concat(markets(), "<div class=\"card\"><h3>Party photos</h3>").concat((state.photos || []).map(function (photo) {
     var _state$players$find2;

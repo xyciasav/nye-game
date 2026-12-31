@@ -12,9 +12,12 @@ const app = express(), server = http.createServer(app), io = new Server(server,{
 const dir = process.env.DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(dir, {recursive:true});
 const file = path.join(dir, 'event.json');
-const initial = () => ({players:[], markets:[], photos:[], game:null, announcement:null, music:null, tvLayout:'classic', message:'Welcome to game night!', history:[]});
+const initial = () => ({players:[], markets:[], photos:[], game:null, announcement:null, music:null, feeds:[null,null], activeFeed:null, tvLayout:'classic', message:'Welcome to game night!', history:[]});
 let state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : initial();
 state.photos ||= [];
+if(!Array.isArray(state.feeds)){state.feeds=[state.music||null,null];state.activeFeed=state.music?0:null;}
+state.feeds=[state.feeds[0]||null,state.feeds[1]||null];
+if(!Number.isInteger(state.activeFeed)||state.activeFeed<0||state.activeFeed>1||!state.feeds[state.activeFeed])state.activeFeed=null;
 const pin = process.env.HOST_PIN || '1234';
 const save = () => fs.writeFileSync(file, JSON.stringify(state));
 const displayTriviaChoice = text => text ? text.toLowerCase().replace(/^./, c => c.toUpperCase()) : text;
@@ -90,8 +93,11 @@ io.on('connection',socket=>{
  case 'message':cancelGameMarket();state.message=String(a.message).slice(0,200);state.game=null;break;
  case 'showAnnouncement':{const text=String(a.text||'').trim(),minutes=a.minutes==null||a.minutes===''?0:Number(a.minutes);if(!text||text.length>200)throw Error('Enter a message of up to 200 characters');if(!Number.isSafeInteger(minutes)||minutes<0||minutes>10080)throw Error('Use a duration between 1 minute and 7 days, or leave it blank');state.announcement={text,endsAt:minutes?Date.now()+minutes*60000:null};scheduleAnnouncement(state.announcement);break;}
  case 'clearAnnouncement':state.announcement=null;break;
- case 'setMusic':state.music=youtubeLink(a.url);break;
- case 'stopMusic':state.music=null;break;
+ case 'setMusic':{const feed=youtubeLink(a.url);state.feeds[0]=feed;state.activeFeed=0;state.music=feed;break;}
+ case 'setFeed':{const slot=Number(a.slot);if(!Number.isInteger(slot)||slot<0||slot>1)throw Error('Invalid feed');const first=!state.feeds.some(Boolean);const feed=youtubeLink(a.url);feed.label=String(a.label||'').trim().slice(0,60)||`Feed ${slot+1}`;state.feeds[slot]=feed;if(state.activeFeed===slot||first){state.activeFeed=slot;state.music=feed}break;}
+ case 'activateFeed':{const slot=Number(a.slot);if(!Number.isInteger(slot)||slot<0||slot>1||!state.feeds[slot])throw Error('Add a YouTube link to this feed first');state.activeFeed=slot;state.music=state.feeds[slot];break;}
+ case 'removeFeed':{const slot=Number(a.slot);if(!Number.isInteger(slot)||slot<0||slot>1)throw Error('Invalid feed');state.feeds[slot]=null;if(state.activeFeed===slot){state.activeFeed=null;state.music=null}break;}
+ case 'stopMusic':state.music=null;state.activeFeed=null;break;
  case 'setTvLayout':if(!['classic','broadcast','video','photos'].includes(a.layout))throw Error('Invalid TV layout');state.tvLayout=a.layout;state.tvLayoutRevision=id();break;
  case 'resetEvent':for(const photo of state.photos){try{fs.unlinkSync(path.join(dir,'photos',photo.id+'.jpg'))}catch(e){if(e.code!=='ENOENT')throw e}}state=initial();save();io.emit('eventReset');break;
  default:throw Error('Unknown action');}
